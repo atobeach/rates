@@ -1,0 +1,46 @@
+<?php
+
+namespace AtoBeach\Rates\Tests;
+
+use Illuminate\Support\Fluent;
+use Mockery as m;
+use AtoBeach\Rates\Drivers\Frankfurter;
+use AtoBeach\Rates\Facades\Rates;
+use AtoBeach\Rates\Rate;
+
+it('it can process fluent response', function () {
+    $driver = m::mock(Frankfurter::class)->makePartial();
+
+    $response = new Fluent([
+        'amount' => 1.0,
+        'base' => 'USD',
+        'date' => '2024-01-02',
+        'rates' => [
+            'EUR' => 0.9123,
+            'GBP' => 0.7845,
+        ],
+    ]);
+
+    $driver
+        ->shouldAllowMockingProtectedMethods()
+        ->shouldReceive('process')->once()->andReturn($response);
+
+    Rates::setDriver($driver);
+
+    $rate = Rates::get();
+
+    expect($rate)->toBeInstanceOf(Rate::class);
+
+    expect($rate->toArray())->toEqual([
+        'base' => 'USD',
+        'driver' => get_class($driver),
+        'provider' => 'frankfurter',
+        'source' => 'European Central Bank',
+        'date' => '2024-01-02',
+        'timestamp' => null,
+        'rates' => [
+            'EUR' => 0.9123,
+            'GBP' => 0.7845,
+        ],
+    ]);
+});

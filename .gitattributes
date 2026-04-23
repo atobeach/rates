@@ -1,0 +1,8 @@
+* text=auto
+
+/tests export-ignore
+readme.md export-ignore
+phpunit.xml export-ignore
+.github export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore

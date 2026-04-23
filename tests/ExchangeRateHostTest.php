@@ -1,0 +1,47 @@
+<?php
+
+namespace AtoBeach\Rates\Tests;
+
+use Illuminate\Support\Fluent;
+use Mockery as m;
+use AtoBeach\Rates\Drivers\ExchangeRateHost;
+use AtoBeach\Rates\Facades\Rates;
+use AtoBeach\Rates\Rate;
+
+it('it can process fluent response', function () {
+    $driver = m::mock(ExchangeRateHost::class);
+
+    $attributes = [
+        'success' => true,
+        'timestamp' => 1_704_153_601,
+        'source' => 'USD',
+        'quotes' => [
+            'USDEUR' => 0.9123,
+            'USDGBP' => 0.7845,
+        ],
+    ];
+
+    $driver
+        ->makePartial()
+        ->shouldAllowMockingProtectedMethods()
+        ->shouldReceive('process')->once()->andReturn(new Fluent($attributes));
+
+    Rates::setDriver($driver);
+
+    $rate = Rates::get();
+
+    expect($rate)->toBeInstanceOf(Rate::class);
+
+    expect($rate->toArray())->toEqual([
+        'base' => 'USD',
+        'driver' => get_class($driver),
+        'provider' => 'exchangerate.host',
+        'source' => 'exchangerate.host',
+        'date' => date('Y-m-d', 1_704_153_601),
+        'timestamp' => 1_704_153_601,
+        'rates' => [
+            'EUR' => 0.9123,
+            'GBP' => 0.7845,
+        ],
+    ]);
+});

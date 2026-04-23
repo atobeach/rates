@@ -1,0 +1,157 @@
+<?php
+
+namespace AtoBeach\Rates\Drivers;
+
+use Exception;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Fluent;
+use Illuminate\Support\Str;
+use RuntimeException;
+use SimpleXMLElement;
+use AtoBeach\Rates\Rate;
+use AtoBeach\Rates\Request;
+
+class EuropeanCentralBank extends Driver implements Updatable
+{
+    /**
+     * Update the European Central Bank reference file.
+     */
+    public function update(Command $command): void
+    {
+        @mkdir(
+            $root = Str::of($this->getDatabasePath())->dirname()
+        );
+
+        $storage = Storage::build([
+            'driver' => 'local',
+            'root' => $root,
+        ]);
+
+        $path = $storage->path(
+            Str::of($this->getDatabasePath())->basename()
+        );
+
+        $response = Http::withOptions(['sink' => $path])->get(
+            $this->getDatabaseUrl()
+        );
+
+        throw_if(
+            $response->failed(),
+            new RuntimeException('Failed to download European Central Bank reference file. Response: '.$response->body())
+        );
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function hydrate(Rate $rate, Fluent $data): Rate
+    {
+        $rate->provider = 'ecb';
+        $rate->source = 'European Central Bank';
+        $rate->date = $data->date;
+        $rate->rates = (array) ($data->rates ?? []);
+
+        return $rate;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function process(Request $request): Fluent|false
+    {
+        return rescue(function () use ($request) {
+            $rates = $this->fetchRates();
+
+            $base = $request->getBase();
+
+            // ECB reference rates are always quoted against EUR. When a
+            // different base is requested, convert the entire table
+            // so rates remain consistent with the requested base.
+            if ($base !== 'EUR') {
+                if (! isset($rates['rates'][$base])) {
+                    return false;
+                }
+
+                $rates['rates'] = $this->rebase($rates['rates'], $base);
+            }
+
+            return new Fluent($rates);
+        }, false, false);
+    }
+
+    /**
+     * Fetch and parse the European Central Bank reference file.
+     *
+     * @throws Exception
+     */
+    protected function fetchRates(): array
+    {
+        $path = $this->getDatabasePath();
+
+        if (! is_file($path)) {
+            throw new Exception('European Central Bank reference file could not be found.');
+        }
+
+        $xml = $this->newReader($path);
+
+        $cube = $xml->Cube->Cube;
+
+        $date = (string) $cube['time'];
+
+        $rates = ['EUR' => 1.0];
+
+        foreach ($cube->Cube as $entry) {
+            $rates[(string) $entry['currency']] = (float) $entry['rate'];
+        }
+
+        return [
+            'date' => $date,
+            'rates' => $rates,
+        ];
+    }
+
+    /**
+     * Rebase the rates against the given currency.
+     */
+    protected function rebase(array $rates, string $base): array
+    {
+        $rebased = [];
+
+        $divisor = $rates[$base];
+
+        foreach ($rates as $code => $value) {
+            $rebased[$code] = $value / $divisor;
+        }
+
+        return $rebased;
+    }
+
+    /**
+     * Get a new XML reader for the European Central Bank file.
+     */
+    protected function newReader(string $path): SimpleXMLElement
+    {
+        return simplexml_load_string(file_get_contents($path));
+    }
+
+    /**
+     * Get the European Central Bank reference file path.
+     */
+    protected function getDatabasePath(): string
+    {
+        return config('rates.ecb.local.path', database_path('ecb/eurofxref-daily.xml'));
+    }
+
+    /**
+     * Get the database URL to download.
+     */
+    protected function getDatabaseUrl(): string
+    {
+        return config(
+            'rates.ecb.local.url',
+            'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml',
+        );
+    }
+}

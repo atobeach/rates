@@ -1,0 +1,164 @@
+<?php
+
+use AtoBeach\Rates\Drivers\EuropeanCentralBank;
+use AtoBeach\Rates\Drivers\ExchangeRateApi;
+use AtoBeach\Rates\Drivers\FawazAhmed;
+use AtoBeach\Rates\Drivers\Frankfurter;
+use AtoBeach\Rates\Drivers\OpenExchangeRates;
+use AtoBeach\Rates\Rate;
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Driver
+    |--------------------------------------------------------------------------
+    |
+    | The default driver you would like to use for rate retrieval.
+    |
+    */
+
+    'driver' => Frankfurter::class,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Driver Fallbacks
+    |--------------------------------------------------------------------------
+    |
+    | The drivers you want to use to retrieve exchange rates
+    | if the above selected driver is unavailable.
+    |
+    | These will be called upon in order (first to last).
+    |
+    */
+
+    'fallbacks' => [
+        ExchangeRateApi::class,
+        OpenExchangeRates::class,
+        FawazAhmed::class,
+        EuropeanCentralBank::class,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Rate
+    |--------------------------------------------------------------------------
+    |
+    | Here you may configure the rate instance that is created and
+    | returned from the above drivers. The instance you create
+    | must extend the built-in Rate class.
+    |
+    */
+
+    'rate' => Rate::class,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Base Currency
+    |--------------------------------------------------------------------------
+    |
+    | The default base currency code to use when one is not provided
+    | to the "get" method on the facade or manager.
+    |
+    */
+
+    'base' => env('RATES_BASE', 'USD'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | HTTP Client Options
+    |--------------------------------------------------------------------------
+    |
+    | Here you may configure the options used by the underlying
+    | Laravel HTTP client. This will be used in drivers that
+    | request info via HTTP requests through API services.
+    |
+    */
+
+    'http' => [
+        'timeout' => 3,
+        'connect_timeout' => 3,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Localhost Testing
+    |--------------------------------------------------------------------------
+    |
+    | If your running your website locally and want to test different
+    | base currencies to see rate retrieval, set 'enabled' to true.
+    |
+    | The testing base currency defaults to US Dollars.
+    |
+    */
+
+    'testing' => [
+        'base' => 'USD',
+        'enabled' => env('RATES_TESTING', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | European Central Bank Configuration
+    |--------------------------------------------------------------------------
+    |
+    | The European Central Bank driver reads exchange rates from the ECB's
+    | daily reference file. You may configure a local path to download
+    | the file to, as well as the URL used to retrieve the file.
+    |
+    */
+
+    'ecb' => [
+        'local' => [
+            'path' => database_path('ecb/eurofxref-daily.xml'),
+            'url' => 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml',
+        ],
+    ],
+
+    'exchange_rate_api' => [
+        'key' => env('EXCHANGE_RATE_API_KEY'),
+    ],
+
+    'openexchangerates' => [
+        'app_id' => env('OPENEXCHANGERATES_APP_ID'),
+    ],
+
+    'fixer' => [
+        'key' => env('FIXER_KEY'),
+    ],
+
+    'currencylayer' => [
+        'key' => env('CURRENCYLAYER_KEY'),
+    ],
+
+    'exchangerate_host' => [
+        'key' => env('EXCHANGERATE_HOST_KEY'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Config Driver
+    |--------------------------------------------------------------------------
+    |
+    | The configuration for the Config driver. Define static rate tables
+    | per base currency for environments where you prefer to manage
+    | exchange rates yourself or want a deterministic fallback.
+    |
+    */
+
+    'config' => [
+
+        'source' => 'Static Configuration',
+
+        'date' => null,
+
+        'bases' => [
+            // 'USD' => [
+            //     'EUR' => 0.92,
+            //     'GBP' => 0.78,
+            // ],
+        ],
+
+    ],
+
+];
