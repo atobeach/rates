@@ -12,7 +12,7 @@ class Frankfurter extends HttpDriver
      */
     public function url(string $base): string
     {
-        return "https://api.frankfurter.app/latest?from=$base";
+        return "https://api.frankfurter.dev/v1/latest?from=$base";
     }
 
     /**
