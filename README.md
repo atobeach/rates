@@ -147,6 +147,7 @@ Available drivers:
 - [Fixer](https://fixer.io)
 - [CurrencyLayer](https://currencylayer.com)
 - [exchangerate.host](https://exchangerate.host)
+- [Apilayer Currency Data](https://apilayer.com/marketplace/currency_data-api)
 - [Fawaz Ahmed Currency API](https://github.com/fawazahmed0/exchange-api)
 - [European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)
 - [Config](#config-driver)

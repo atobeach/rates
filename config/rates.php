@@ -135,6 +135,10 @@ return [
         'key' => env('EXCHANGERATE_HOST_KEY'),
     ],
 
+    'apilayer_currency_data' => [
+        'key' => env('APILAYER_KEY'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Config Driver
