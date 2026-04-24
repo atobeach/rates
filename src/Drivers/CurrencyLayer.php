@@ -2,6 +2,7 @@
 
 namespace AtoBeach\Rates\Drivers;
 
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Fluent;
 use AtoBeach\Rates\Rate;
 
@@ -22,6 +23,16 @@ class CurrencyLayer extends HttpDriver
      */
     protected function hydrate(Rate $rate, Fluent $data): Rate
     {
+        // CurrencyLayer returns HTTP 200 for API errors, signalling failure
+        // via a "success" flag. Return the unhydrated rate so fallback
+        // drivers run, and log so auth/quota issues surface.
+        if ($data->success === false) {
+            $info = $data->error['info'] ?? $data->error['type'] ?? 'unknown error';
+            Log::warning("[currencylayer] API request failed: {$info}");
+
+            return $rate;
+        }
+
         $rate->provider = 'currencylayer';
         $rate->source = 'CurrencyLayer';
         $rate->timestamp = $data->timestamp;

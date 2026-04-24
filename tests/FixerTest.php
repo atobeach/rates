@@ -2,8 +2,10 @@
 
 namespace AtoBeach\Rates\Tests;
 
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Fluent;
 use Mockery as m;
+use AtoBeach\Rates\Drivers\Driver;
 use AtoBeach\Rates\Drivers\Fixer;
 use AtoBeach\Rates\Facades\Rates;
 use AtoBeach\Rates\Rate;
@@ -45,4 +47,32 @@ it('it can process fluent response', function () {
             'GBP' => 0.8599,
         ],
     ]);
+});
+
+it('it falls back and logs when the api returns a failure response', function () {
+    Log::shouldReceive('warning')
+        ->once()
+        ->with(m::on(fn ($message) => str_contains($message, 'fixer') && str_contains($message, 'valid API Access Key')));
+
+    $fallback = m::mock(Driver::class)->shouldAllowMockingProtectedMethods();
+    $fallback->shouldReceive('get')->once()->andReturn(new Rate);
+
+    $driver = m::mock(Fixer::class)
+        ->makePartial()
+        ->shouldAllowMockingProtectedMethods();
+
+    $driver->shouldReceive('process')->once()->andReturn(new Fluent([
+        'success' => false,
+        'error' => [
+            'code' => 101,
+            'type' => 'invalid_access_key',
+            'info' => 'You have not supplied a valid API Access Key.',
+        ],
+    ]));
+
+    $driver->fallback($fallback);
+
+    Rates::setDriver($driver);
+
+    expect(Rates::get())->toBeInstanceOf(Rate::class);
 });
