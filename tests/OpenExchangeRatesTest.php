@@ -38,7 +38,7 @@ it('it can process fluent response', function () {
         'driver' => get_class($driver),
         'provider' => 'openexchangerates',
         'source' => 'Open Exchange Rates',
-        'date' => date('Y-m-d', 1_704_153_601),
+        'date' => gmdate('Y-m-d', 1_704_153_601),
         'timestamp' => 1_704_153_601,
         'rates' => [
             'EUR' => 0.9123,

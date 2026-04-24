@@ -2,6 +2,7 @@
 
 namespace AtoBeach\Rates\Drivers;
 
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Fluent;
 use AtoBeach\Rates\Rate;
 
@@ -28,7 +29,16 @@ class OpenExchangeRates extends HttpDriver
         $rate->rates = (array) ($data->rates ?? []);
 
         if ($data->timestamp) {
-            $rate->date = date('Y-m-d', $data->timestamp);
+            $rate->date = gmdate('Y-m-d', $data->timestamp);
+        }
+
+        // Free-tier Open Exchange Rates keys always return USD regardless of
+        // the requested base. Align the Rate with the response's actual base
+        // and log so the caller knows their requested base was ignored.
+        if ($data->base && $data->base !== $rate->base) {
+            Log::warning("[openexchangerates] Response base ({$data->base}) differs from requested base ({$rate->base}); upgrade plan to change base.");
+
+            $rate->base = $data->base;
         }
 
         return $rate;
