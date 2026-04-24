@@ -27,13 +27,11 @@ class FawazAhmed extends HttpDriver
         $rate->source = 'Fawaz Ahmed Currency API';
         $rate->date = $data->date;
 
-        $attributes = $data->getAttributes();
-
-        $key = array_key_first(array_diff_key($attributes, ['date' => true]));
+        $key = Str::lower($rate->base);
 
         $rates = [];
 
-        foreach ((array) ($attributes[$key] ?? []) as $code => $value) {
+        foreach ((array) ($data->{$key} ?? []) as $code => $value) {
             $rates[Str::upper($code)] = $value;
         }
 
