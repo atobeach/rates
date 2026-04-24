@@ -21,7 +21,8 @@ class EuropeanCentralBank extends Driver implements Updatable
     public function update(Command $command): void
     {
         @mkdir(
-            $root = Str::of($this->getDatabasePath())->dirname()
+            $root = Str::of($this->getDatabasePath())->dirname(),
+            recursive: true
         );
 
         $storage = Storage::build([
