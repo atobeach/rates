@@ -30,18 +30,17 @@ abstract class Driver
      */
     public function get(Request $request): Rate|false
     {
-        $data = $this->process($request);
-
         $rate = $this->makeRate();
+        $rate->base = $request->getBase();
+        $rate->driver = get_class($this);
+
+        $data = $this->process($request);
 
         // Here we will ensure the rate data we received isn't empty.
         // Some rate providers will return empty JSON. We want to
         // avoid this, so we can call the next fallback driver.
         if ($data instanceof Fluent && ! $this->isEmpty($data)) {
             $rate = $this->hydrate($rate, $data);
-
-            $rate->base = $request->getBase();
-            $rate->driver = get_class($this);
         }
 
         if (! $rate->isEmpty()) {
