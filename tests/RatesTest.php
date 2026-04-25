@@ -2,11 +2,11 @@
 
 namespace AtoBeach\Rates\Tests;
 
-use Mockery as m;
 use AtoBeach\Rates\Drivers\Driver;
 use AtoBeach\Rates\Exceptions\DriverDoesNotExistException;
 use AtoBeach\Rates\Facades\Rates;
 use AtoBeach\Rates\Rate;
+use Mockery as m;
 
 it('can fallback to other drivers', function () {
     $fallback = m::mock(Driver::class)

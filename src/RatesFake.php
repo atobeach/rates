@@ -2,6 +2,7 @@
 
 namespace AtoBeach\Rates;
 
+use AtoBeach\Rates\Exceptions\ConversionException;
 use Illuminate\Support\Str;
 use Illuminate\Support\Traits\ForwardsCalls;
 
@@ -28,9 +29,9 @@ class RatesFake
     /**
      * Get a fake rate instance.
      */
-    public function get(?string $base = null): Rate|bool
+    public function get(Currency|string|null $base = null): Rate|bool
     {
-        $base ??= 'USD';
+        $base = $base instanceof Currency ? $base->value : ($base ?? 'USD');
 
         foreach ($this->requests as $baseRequest => $rate) {
             if (Str::is($baseRequest, $base)) {
@@ -41,5 +42,31 @@ class RatesFake
         }
 
         return false;
+    }
+
+    /**
+     * Start a conversion using the faked rates.
+     */
+    public function convert(
+        float|int|string $amount,
+        Currency|string|null $from = null,
+        Currency|string|null $to = null,
+    ): Conversion|string {
+        $rate = null;
+
+        if ($from !== null) {
+            $base = $from instanceof Currency ? $from->value : $from;
+            $resolved = $this->get($base);
+
+            if ($resolved === false) {
+                throw ConversionException::fetchFailed($base);
+            }
+
+            $rate = $resolved;
+        }
+
+        $conversion = new Conversion($amount, $from, rate: $rate);
+
+        return $to !== null ? $conversion->to($to) : $conversion;
     }
 }

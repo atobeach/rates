@@ -2,8 +2,8 @@
 
 namespace AtoBeach\Rates\Tests;
 
-use Orchestra\Testbench\TestCase as BaseTestCase;
 use AtoBeach\Rates\RatesServiceProvider;
+use Orchestra\Testbench\TestCase as BaseTestCase;
 
 class TestCase extends BaseTestCase
 {

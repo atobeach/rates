@@ -2,8 +2,8 @@
 
 namespace AtoBeach\Rates\Tests;
 
-use Illuminate\Support\Arr;
 use AtoBeach\Rates\Rate;
+use Illuminate\Support\Arr;
 
 it('can be created with attributes array', function (array $attributes, array $expected) {
     $rate = Rate::make($attributes);

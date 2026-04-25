@@ -2,9 +2,9 @@
 
 namespace AtoBeach\Rates\Drivers;
 
+use AtoBeach\Rates\Rate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Fluent;
-use AtoBeach\Rates\Rate;
 
 class Fixer extends HttpDriver
 {

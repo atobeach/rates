@@ -2,9 +2,9 @@
 
 namespace AtoBeach\Rates\Drivers;
 
-use Illuminate\Support\Fluent;
 use AtoBeach\Rates\Rate;
 use AtoBeach\Rates\Request;
+use Illuminate\Support\Fluent;
 
 class Config extends Driver
 {

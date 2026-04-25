@@ -2,8 +2,8 @@
 
 namespace AtoBeach\Rates\Drivers;
 
-use Illuminate\Support\Fluent;
 use AtoBeach\Rates\Rate;
+use Illuminate\Support\Fluent;
 
 class Frankfurter extends HttpDriver
 {

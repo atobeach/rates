@@ -2,11 +2,11 @@
 
 namespace AtoBeach\Rates\Drivers;
 
+use AtoBeach\Rates\Request;
 use Closure;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Fluent;
-use AtoBeach\Rates\Request;
 
 abstract class HttpDriver extends Driver
 {

@@ -66,6 +66,48 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Cache
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, resolved rates are stored in Laravel's cache so
+    | repeated calls don't hit the upstream API. Once a cached rate
+    | passes the "ttl" threshold it is considered stale — the stale
+    | value is returned immediately while a fresh copy is fetched in
+    | the background after the response is sent.
+    |
+    | The "stale_ttl" controls the absolute maximum age before the
+    | entry is evicted entirely (forcing a synchronous fetch).
+    |
+    | The "ttl" may be an integer (seconds), or a strategy string:
+    |   - "daily"  — all rates expire at midnight, keeping every
+    |                base currency in sync for the entire day.
+    |   - "hourly" — all rates expire on the hour boundary.
+    |   - 3600     — rolling window of N seconds from fetch time.
+    |
+    | Using a fixed boundary like "daily" ensures that rates for
+    | different base currencies always come from the same refresh
+    | cycle, avoiding subtle cross-currency inconsistencies.
+    |
+    | Drivers that know their own refresh schedule (e.g. the ECB
+    | publishes daily at ~16:00 CET) will override the "ttl"
+    | automatically so rates stay fresh as long as possible.
+    |
+    | Note: in long-running processes (queue workers, daemons) the
+    | background refresh runs when the process terminates. Stale
+    | rates may persist until the cache entry fully expires.
+    |
+    */
+
+    'cache' => [
+        'enabled' => (bool) env('RATES_CACHE_ENABLED', false),
+        'store' => env('RATES_CACHE_STORE'), // null = default cache store
+        'prefix' => 'rates',
+        'ttl' => 'daily',
+        'stale_ttl' => 60 * 60 * 6, // Stale-while-revalidate: 6 hours
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | HTTP Client Options
     |--------------------------------------------------------------------------
     |

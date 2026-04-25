@@ -2,13 +2,13 @@
 
 namespace AtoBeach\Rates\Tests;
 
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Fluent;
-use Mockery as m;
 use AtoBeach\Rates\Commands\Update;
 use AtoBeach\Rates\Drivers\EuropeanCentralBank;
 use AtoBeach\Rates\Facades\Rates;
 use AtoBeach\Rates\Rate;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Fluent;
+use Mockery as m;
 
 it('can update reference file', function () {
     config([
@@ -99,5 +99,7 @@ it('can rebase rates for a non-euro base', function () {
     expect($rate)->toBeInstanceOf(Rate::class);
     expect($rate->base)->toEqual('USD');
     expect($rate->rates['USD'])->toEqual(1.0);
-    expect($rate->rates['EUR'])->toEqual(1 / 1.0961);
+    // bcmath rebase is more precise than native float division,
+    // so we compare to a known string-precision value.
+    expect($rate->rates['EUR'])->toEqualWithDelta(1 / 1.0961, 0.00000000000001);
 });

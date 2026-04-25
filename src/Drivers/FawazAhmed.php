@@ -2,9 +2,9 @@
 
 namespace AtoBeach\Rates\Drivers;
 
+use AtoBeach\Rates\Rate;
 use Illuminate\Support\Fluent;
 use Illuminate\Support\Str;
-use AtoBeach\Rates\Rate;
 
 class FawazAhmed extends HttpDriver
 {
