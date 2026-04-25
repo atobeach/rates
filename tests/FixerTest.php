@@ -2,13 +2,13 @@
 
 namespace AtoBeach\Rates\Tests;
 
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Fluent;
-use Mockery as m;
 use AtoBeach\Rates\Drivers\Driver;
 use AtoBeach\Rates\Drivers\Fixer;
 use AtoBeach\Rates\Facades\Rates;
 use AtoBeach\Rates\Rate;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Fluent;
+use Mockery as m;
 
 it('it can process fluent response', function () {
     $driver = m::mock(Fixer::class);

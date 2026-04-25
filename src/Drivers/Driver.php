@@ -2,9 +2,9 @@
 
 namespace AtoBeach\Rates\Drivers;
 
-use Illuminate\Support\Fluent;
 use AtoBeach\Rates\Rate;
 use AtoBeach\Rates\Request;
+use Illuminate\Support\Fluent;
 
 abstract class Driver
 {
@@ -12,6 +12,17 @@ abstract class Driver
      * The fallback driver.
      */
     protected ?Driver $fallback = null;
+
+    /**
+     * Get the unix timestamp until which this driver's rates are considered fresh.
+     *
+     * Returns null when the freshness window is unknown — the config
+     * default TTL will be used instead.
+     */
+    public function freshUntil(): ?int
+    {
+        return null;
+    }
 
     /**
      * Append a fallback driver to the end of the chain.

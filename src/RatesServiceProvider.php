@@ -2,8 +2,8 @@
 
 namespace AtoBeach\Rates;
 
-use Illuminate\Support\ServiceProvider;
 use AtoBeach\Rates\Commands\Update;
+use Illuminate\Support\ServiceProvider;
 
 class RatesServiceProvider extends ServiceProvider
 {

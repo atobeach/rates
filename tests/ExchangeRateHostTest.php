@@ -2,11 +2,11 @@
 
 namespace AtoBeach\Rates\Tests;
 
-use Illuminate\Support\Fluent;
-use Mockery as m;
 use AtoBeach\Rates\Drivers\ExchangeRateHost;
 use AtoBeach\Rates\Facades\Rates;
 use AtoBeach\Rates\Rate;
+use Illuminate\Support\Fluent;
+use Mockery as m;
 
 it('it can process fluent response', function () {
     $driver = m::mock(ExchangeRateHost::class);

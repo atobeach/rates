@@ -46,6 +46,21 @@ class Rate implements Arrayable
     public array $rates = [];
 
     /**
+     * The unix timestamp when this rate was stored in cache.
+     */
+    public ?int $cachedAt = null;
+
+    /**
+     * The unix timestamp until which the rate data is considered fresh.
+     */
+    public ?int $freshUntil = null;
+
+    /**
+     * Whether this rate was served from cache.
+     */
+    public bool $fromCache = false;
+
+    /**
      * Create a new rate instance.
      */
     public static function make(array $attributes = []): static
@@ -76,10 +91,49 @@ class Rate implements Arrayable
     }
 
     /**
+     * Whether the rate data is considered fresh.
+     */
+    public function isFresh(): bool
+    {
+        if ($this->freshUntil === null) {
+            return true;
+        }
+
+        return time() < $this->freshUntil;
+    }
+
+    /**
+     * Whether the rate is stale but still usable (served from stale cache).
+     */
+    public function isStale(): bool
+    {
+        return $this->fromCache && ! $this->isFresh();
+    }
+
+    /**
+     * Start a conversion from this rate's base currency.
+     *
+     * When called with a target currency, returns the converted amount
+     * directly. Without a target, returns a Conversion builder.
+     */
+    public function convert(float|int|string $amount, Currency|string|null $to = null): Conversion|string
+    {
+        $conversion = new Conversion($amount, $this->base, rate: $this);
+
+        if ($to !== null) {
+            return $conversion->to($to);
+        }
+
+        return $conversion;
+    }
+
+    /**
      * Transform the instance to an array.
      */
     public function toArray(): array
     {
-        return get_object_vars($this);
+        return Arr::except(get_object_vars($this), [
+            'cachedAt', 'freshUntil', 'fromCache',
+        ]);
     }
 }

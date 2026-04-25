@@ -2,6 +2,9 @@
 
 namespace AtoBeach\Rates\Drivers;
 
+use AtoBeach\Rates\Conversion;
+use AtoBeach\Rates\Rate;
+use AtoBeach\Rates\Request;
 use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
@@ -10,11 +13,35 @@ use Illuminate\Support\Fluent;
 use Illuminate\Support\Str;
 use RuntimeException;
 use SimpleXMLElement;
-use AtoBeach\Rates\Rate;
-use AtoBeach\Rates\Request;
 
 class EuropeanCentralBank extends Driver implements Updatable
 {
+    /**
+     * Get the unix timestamp until which ECB rates are considered fresh.
+     *
+     * The ECB publishes new reference rates around 16:00 CET on business
+     * days. We add a 15-minute buffer and skip weekends. Public holidays
+     * (Christmas, Easter, etc.) are not accounted for — in those cases
+     * the cache will attempt a refresh that returns unchanged data, which
+     * is harmless but unnecessary.
+     */
+    public function freshUntil(): ?int
+    {
+        $now = new \DateTimeImmutable('now', new \DateTimeZone('CET'));
+        $nextUpdate = $now->setTime(16, 15);
+
+        if ($now >= $nextUpdate) {
+            $nextUpdate = $nextUpdate->modify('+1 day');
+        }
+
+        // ECB does not publish on weekends.
+        while ((int) $nextUpdate->format('N') >= 6) {
+            $nextUpdate = $nextUpdate->modify('+1 day');
+        }
+
+        return $nextUpdate->getTimestamp();
+    }
+
     /**
      * Update the European Central Bank reference file.
      */
@@ -115,15 +142,18 @@ class EuropeanCentralBank extends Driver implements Updatable
 
     /**
      * Rebase the rates against the given currency.
+     *
+     * Uses bcmath for the division to avoid floating-point precision
+     * loss when converting the EUR-based reference table.
      */
     protected function rebase(array $rates, string $base): array
     {
         $rebased = [];
 
-        $divisor = $rates[$base];
+        $divisor = (string) $rates[$base];
 
         foreach ($rates as $code => $value) {
-            $rebased[$code] = $value / $divisor;
+            $rebased[$code] = (float) bcdiv((string) $value, $divisor, Conversion::SCALE);
         }
 
         return $rebased;

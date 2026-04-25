@@ -2,10 +2,10 @@
 
 namespace AtoBeach\Rates\Drivers;
 
+use AtoBeach\Rates\Rate;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Fluent;
-use AtoBeach\Rates\Rate;
 
 class ApilayerCurrencyData extends HttpDriver
 {

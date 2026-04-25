@@ -2,9 +2,9 @@
 
 namespace AtoBeach\Rates\Commands;
 
-use Illuminate\Console\Command;
 use AtoBeach\Rates\Drivers\Updatable;
 use AtoBeach\Rates\Facades\Rates;
+use Illuminate\Console\Command;
 
 class Update extends Command
 {
