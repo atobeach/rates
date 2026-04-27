@@ -22,6 +22,14 @@ class RatesFake
     protected array $fetched = [];
 
     /**
+     * Map of base currency to the FQCN of the driver that "produced" the
+     * faked rate.
+     *
+     * @var array<string, string>
+     */
+    protected array $lastDriverByBase = [];
+
+    /**
      * Constructor.
      */
     public function __construct(
@@ -49,12 +57,25 @@ class RatesFake
         foreach ($this->requests as $baseRequest => $rate) {
             if (Str::is($baseRequest, $base)) {
                 $rate->base = $base;
+                $this->lastDriverByBase[$base] = $rate->driver !== '' ? $rate->driver : 'fake';
 
                 return $rate;
             }
         }
 
         return null;
+    }
+
+    /**
+     * Get the FQCN of the driver that last produced a faked rate.
+     *
+     * @return class-string|string|null
+     */
+    public function lastDriverFor(Currency|string $base): ?string
+    {
+        $base = $base instanceof Currency ? $base->value : $base;
+
+        return $this->lastDriverByBase[$base] ?? null;
     }
 
     /**
@@ -143,6 +164,34 @@ class RatesFake
         PHPUnit::assertEmpty(
             $this->fetched,
             'Rates were unexpectedly fetched: '.implode(', ', $this->fetched),
+        );
+    }
+
+    /**
+     * Assert that the rate for the given base was produced by a specific driver.
+     */
+    public function assertGotFromDriver(Currency|string $base, string $driverClass): void
+    {
+        $base = $base instanceof Currency ? $base->value : $base;
+        $actual = $this->lastDriverByBase[$base] ?? null;
+
+        PHPUnit::assertSame(
+            $driverClass,
+            $actual,
+            "Expected base [{$base}] to be produced by [{$driverClass}], got ".($actual ?? 'null').'.',
+        );
+    }
+
+    /**
+     * Assert that any base was produced by the given driver — useful for
+     * verifying that the chain fell back to a specific driver.
+     */
+    public function assertFellBackTo(string $driverClass): void
+    {
+        PHPUnit::assertContains(
+            $driverClass,
+            $this->lastDriverByBase,
+            "No base was produced by driver [{$driverClass}].",
         );
     }
 }

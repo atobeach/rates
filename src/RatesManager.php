@@ -32,6 +32,16 @@ class RatesManager
     protected ?array $fallbacksOverride = null;
 
     /**
+     * Map of base currency to the FQCN of the driver that last produced it.
+     *
+     * Populated by resolve() on each successful walk through the chain,
+     * so callers can introspect whether the primary or a fallback won.
+     *
+     * @var array<string, class-string<Driver>>
+     */
+    protected array $lastDriverByBase = [];
+
+    /**
      * Override the primary driver with an explicit instance.
      *
      * Useful in tests and runtime composition. Pass null (or call
@@ -64,6 +74,23 @@ class RatesManager
         $this->fallbacksOverride = null;
 
         return $this;
+    }
+
+    /**
+     * Get the FQCN of the driver that last produced a rate for the given base.
+     *
+     * Returns null when no rate has been resolved for that base in the
+     * current process. The Rate::$driver field carries the same value
+     * but is per-rate state; this map persists across calls so tests
+     * can assert which driver the chain landed on.
+     *
+     * @return class-string<Driver>|null
+     */
+    public function lastDriverFor(Currency|string $base): ?string
+    {
+        $base = $base instanceof Currency ? $base->value : $base;
+
+        return $this->lastDriverByBase[$base] ?? null;
     }
 
     /**
