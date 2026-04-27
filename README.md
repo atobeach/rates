@@ -150,6 +150,18 @@ Currency::USD->format(1234.5); // '$1,234.50'
 
 `format()` uses thousands-separated decimal notation prefixed with the currency symbol. For locale-aware output (e.g. `1.234,56 €` in `de_DE`), use Laravel's `Number::currency()` helper instead.
 
+### Resolving a currency from a country code
+
+```php
+Currency::fromCountryCode('US'); // Currency::USD
+Currency::fromCountryCode('us'); // Currency::USD (case-insensitive)
+Currency::fromCountryCode('DE'); // Currency::EUR
+Currency::fromCountryCode('XX'); // null — caller decides on the fallback
+```
+
+`fromCountryCode()` accepts an ISO 3166-1 alpha-2 country code and returns the most-likely
+currency for that country. Useful for selecting a display currency from a geo lookup.
+
 ## Conversion
 
 Rates ships with a fluent currency conversion API backed by `bcmath` for precision-safe
@@ -274,10 +286,24 @@ Schedule::command('rates:refresh')->hourly();
 
 ### Long-running processes
 
-The background refresh runs via the framework's terminating callback, so it fires after
-the HTTP response is sent. In long-running processes (queue workers, daemons) the
-callback may not fire until the process shuts down — stale rates may persist until the
-cache entry fully expires (`stale_ttl`).
+By default, the background refresh runs via the framework's terminating callback so it
+fires after the HTTP response is sent. In long-running runtimes (Octane, queue workers,
+Reverb) those callbacks may only fire at process shutdown, so stale rates can linger
+until the entry fully expires (`stale_ttl`).
+
+Set `cache.refresh_via = 'queue'` in those runtimes to dispatch a `RefreshRatesJob`
+instead, so the refresh happens on the queue:
+
+```php
+'cache' => [
+    // ...
+    'refresh_via' => 'queue',          // 'terminating' (default) | 'queue'
+    'refresh_queue' => null,            // null = default queue, or e.g. 'rates'
+],
+```
+
+The `queue` strategy needs a configured queue worker. The trade-off is one extra
+process hop per stale read, in exchange for predictable refresh timing.
 
 ### Flushing and refreshing
 
@@ -322,6 +348,44 @@ php artisan rates:refresh USD EUR
 
 The command prints one line per base (✓ or ✗) and exits non-zero when any
 base could not be resolved, so it plays nicely with monitoring.
+
+### Bootstrap warmup
+
+For post-deploy or container-boot hooks, pass `--if-empty` so the command only fetches
+bases that aren't already cached. This is safe to run alongside a daily scheduled
+`rates:refresh` — there's no double-fetch:
+
+```bash
+php artisan rates:refresh --if-empty
+```
+
+When every base is already cached, the command exits immediately without contacting
+any upstream API.
+
+### Inspecting cache state
+
+The `rates:status` command prints the cache entry for each configured base, so you can
+introspect freshness, driver attribution and timing without dropping into Tinker:
+
+```bash
+php artisan rates:status
+```
+
+```
++------+--------+-------------+--------------------------+----------------+----------------+
+| Base | State  | Driver      | Source                   | Cached         | Fresh until    |
++------+--------+-------------+--------------------------+----------------+----------------+
+| USD  | fresh  | Frankfurter | European Central Bank    | 12 minutes ago | in 23 hours    |
+| EUR  | stale  | Frankfurter | European Central Bank    | 2 days ago     | 1 day ago      |
+| GBP  | missing| —           | —                        | —              | —              |
++------+--------+-------------+--------------------------+----------------+----------------+
+```
+
+Pass bases as arguments to inspect a specific subset:
+
+```bash
+php artisan rates:status USD EUR
+```
 
 ## Testing
 
@@ -413,6 +477,26 @@ $fake->assertNotGot('GBP');                                    // no fetch for G
 $fake->assertNothingFetched();                                 // no fetches at all
 ```
 
+Driver attribution is also tracked on the fake so you can assert which driver in the
+chain produced a rate — useful for verifying fallback behaviour:
+
+```php
+use AtoBeach\Rates\Drivers\EuropeanCentralBank;
+use AtoBeach\Rates\Drivers\Frankfurter;
+
+$fake = Rates::fake([
+    'EUR' => Rate::make([
+        'driver' => EuropeanCentralBank::class,
+        'rates' => ['USD' => 1.09],
+    ]),
+]);
+
+Rates::get('EUR');
+
+$fake->assertGotFromDriver('EUR', EuropeanCentralBank::class);  // exact driver match
+$fake->assertFellBackTo(EuropeanCentralBank::class);            // any base produced by ECB
+```
+
 ## Drivers
 
 ### Available Drivers
@@ -429,6 +513,7 @@ Available drivers:
 - [Fawaz Ahmed Currency API](https://github.com/fawazahmed0/exchange-api)
 - [European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)
 - [Config](#config-driver)
+- [Snapshot](#snapshot-driver)
 
 #### Setting up the European Central Bank driver (optional)
 
@@ -475,6 +560,41 @@ when you prefer to manage a small set of known rates yourself:
 ],
 ```
 
+### Snapshot Driver
+
+The `Snapshot` driver writes the latest successful rate per base currency to a JSON
+file on disk, then serves that file back when used as a fallback. It acts as a
+"last good rate" backstop for outages where the cache and every upstream API are
+unreachable at the same time — useful in deploy environments where the cache can be
+flushed (Redis restarts, container rebuilds) and the snapshot lives on a persistent
+volume.
+
+Enable snapshots and configure where the JSON files should be written:
+
+```php
+// config/rates.php
+
+'snapshot' => [
+    'enabled' => true,
+    'path' => storage_path('rates'),
+],
+```
+
+Add `snapshot` to the end of your fallback chain so it serves as the last resort:
+
+```php
+'fallbacks' => [
+    'exchange-rate-api',
+    'openexchangerates',
+    'ecb',
+    'snapshot',
+],
+```
+
+A snapshot file is written every time another driver successfully resolves a rate —
+the snapshot driver itself never overwrites its own output, so there's no infinite
+reflection loop when the chain falls through to the snapshot.
+
 ### Built-in driver names
 
 Drivers are referenced by short string names in `config/rates.php`:
@@ -491,6 +611,7 @@ Drivers are referenced by short string names in `config/rates.php`:
 | `fawazahmed`               | `AtoBeach\Rates\Drivers\FawazAhmed`                |
 | `ecb`                      | `AtoBeach\Rates\Drivers\EuropeanCentralBank`       |
 | `config`                   | `AtoBeach\Rates\Drivers\Config`                    |
+| `snapshot`                 | `AtoBeach\Rates\Drivers\Snapshot`                  |
 
 ### Creating your own drivers
 
