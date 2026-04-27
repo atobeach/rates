@@ -131,6 +131,16 @@ return [
          * cache warm without making API calls during request handling.
          */
         'cache_only' => (bool) env('RATES_CACHE_ONLY', false),
+
+        /*
+         * How background refreshes are dispatched when a stale cache entry
+         * is served. Use "queue" in long-running runtimes (Octane, queue
+         * workers, Reverb) so refreshes happen on the queue rather than at
+         * process shutdown. The "queue" option requires a configured queue
+         * worker.
+         */
+        'refresh_via' => env('RATES_REFRESH_VIA', 'terminating'), // 'terminating' | 'queue'
+        'refresh_queue' => env('RATES_REFRESH_QUEUE'), // null = default queue
     ],
 
     /*

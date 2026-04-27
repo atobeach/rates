@@ -6,6 +6,7 @@ namespace AtoBeach\Rates\Concerns;
 
 use AtoBeach\Rates\Contracts\Driver;
 use AtoBeach\Rates\Currency;
+use AtoBeach\Rates\Jobs\RefreshRatesJob;
 use AtoBeach\Rates\Rate;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -114,15 +115,21 @@ trait InteractsWithCache
     /**
      * Defer a cache refresh to after the HTTP response is sent.
      *
-     * The terminating callback fires after the response is sent to
-     * the client, so the user never waits for the refresh. In
-     * long-running processes (queue workers, daemons) the callback
-     * may not fire until the process shuts down. In those contexts
-     * the stale value is returned and the refresh happens on the
-     * next call after the cache entry fully expires (stale_ttl).
+     * The "terminating" strategy registers a callback that fires after
+     * the response is sent to the client, so the user never waits for
+     * the refresh. In long-running processes (Octane, queue workers,
+     * Reverb) those callbacks may only fire at process shutdown, so
+     * the "queue" strategy dispatches a job instead.
      */
     protected function deferRefresh(CacheRepository $store, string $key, string $base): void
     {
+        if ((string) config('rates.cache.refresh_via', 'terminating') === 'queue') {
+            RefreshRatesJob::dispatch($base)
+                ->onQueue(config('rates.cache.refresh_queue'));
+
+            return;
+        }
+
         app()->terminating(function () use ($store, $key, $base) {
             $rate = $this->resolve($base);
 
