@@ -1,12 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Exceptions;
 
-class ConversionException extends RatesException
+final class ConversionException extends RatesException
 {
     public static function missingRate(string $target, string $base): static
     {
-        return new static("No exchange rate available for [{$target}] from base [{$base}].");
+        return new self("No exchange rate available for [{$target}] from base [{$base}].");
     }
 
     public static function missingSource(): static

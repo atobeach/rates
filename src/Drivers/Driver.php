@@ -1,17 +1,30 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Drivers;
 
 use AtoBeach\Rates\Rate;
-use AtoBeach\Rates\Request;
 use Illuminate\Support\Fluent;
 
 abstract class Driver
 {
     /**
-     * The fallback driver.
+     * Short identifier for the upstream provider (e.g. 'frankfurter').
+     *
+     * Override on each concrete driver. Used to populate Rate::$provider.
      */
-    protected ?Driver $fallback = null;
+    protected const PROVIDER = null;
+
+    /**
+     * Fetch and process the rate data for the given base currency.
+     */
+    abstract protected function process(string $base): ?Fluent;
+
+    /**
+     * Hydrate the Rate object with the given rate data.
+     */
+    abstract protected function hydrate(Rate $rate, Fluent $data): Rate;
 
     /**
      * Get the unix timestamp until which this driver's rates are considered fresh.
@@ -19,57 +32,39 @@ abstract class Driver
      * Returns null when the freshness window is unknown — the config
      * default TTL will be used instead.
      */
-    public function freshUntil(): ?int
+    final public function freshUntil(): ?int
     {
         return null;
     }
 
     /**
-     * Append a fallback driver to the end of the chain.
+     * Resolve the rate for the given base currency.
+     *
+     * Returns null when this driver cannot produce a rate (so the
+     * manager can fall through to the next driver in the chain).
      */
-    public function fallback(Driver $handler): void
-    {
-        if (is_null($this->fallback)) {
-            $this->fallback = $handler;
-        } else {
-            $this->fallback->fallback($handler);
-        }
-    }
-
-    /**
-     * Get a rate from the request.
-     */
-    public function get(Request $request): Rate|false
+    final public function get(string $base): ?Rate
     {
         $rate = $this->makeRate();
-        $rate->base = $request->getBase();
-        $rate->driver = get_class($this);
+        $rate->base = $base;
+        $rate->driver = static::class;
 
-        $data = $this->process($request);
+        $data = $this->process($base);
 
-        // Here we will ensure the rate data we received isn't empty.
-        // Some rate providers will return empty JSON. We want to
-        // avoid this, so we can call the next fallback driver.
+        // Some providers return empty JSON; treat that as a miss so the
+        // manager can fall through to the next driver in the chain.
         if ($data instanceof Fluent && ! $this->isEmpty($data)) {
             $rate = $this->hydrate($rate, $data);
         }
 
-        if (! $rate->isEmpty()) {
-            return $rate;
+        if ($rate->isEmpty()) {
+            return null;
         }
 
-        return $this->fallback ? $this->fallback->get($request) : false;
+        $rate->provider = static::PROVIDER;
+
+        return $rate;
     }
-
-    /**
-     * Attempt to fetch and process the rate data from the driver.
-     */
-    abstract protected function process(Request $request): Fluent|false;
-
-    /**
-     * Hydrate the Rate object with the given rate data.
-     */
-    abstract protected function hydrate(Rate $rate, Fluent $data): Rate;
 
     /**
      * Create a new rate instance.
@@ -80,10 +75,41 @@ abstract class Driver
     }
 
     /**
-     * Determine if the given fluent data is not empty.
+     * Determine if the given fluent data is empty.
      */
     protected function isEmpty(Fluent $data): bool
     {
         return empty(array_filter($data->getAttributes()));
+    }
+
+    /**
+     * Extract a human-readable failure message from an upstream error payload.
+     *
+     * Several providers (Fixer, CurrencyLayer, exchangerate.host, Apilayer)
+     * return HTTP 200 with `{ "success": false, "error": {...} }` instead
+     * of a real HTTP error.
+     */
+    protected function extractErrorInfo(mixed $error, string $infoKey = 'info', string $fallbackKey = 'type'): string
+    {
+        if (! is_array($error)) {
+            return 'unknown error';
+        }
+
+        return (string) ($error[$infoKey] ?? $error[$fallbackKey] ?? 'unknown error');
+    }
+
+    /**
+     * Convert a "{source}{target}" pair map (e.g. "USDEUR") into a
+     * {target} → rate map.
+     */
+    protected function unpackPairQuotes(array $quotes, string $source): array
+    {
+        $rates = [];
+
+        foreach ($quotes as $pair => $value) {
+            $rates[mb_substr((string) $pair, mb_strlen($source))] = $value;
+        }
+
+        return $rates;
     }
 }

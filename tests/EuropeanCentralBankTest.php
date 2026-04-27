@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Tests;
 
 use AtoBeach\Rates\Commands\Update;
@@ -10,7 +12,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Fluent;
 use Mockery as m;
 
-it('can update reference file', function () {
+it('can update reference file', function (): void {
     config([
         'rates.ecb.local.url' => 'http://example.com',
     ]);
@@ -24,7 +26,7 @@ it('can update reference file', function () {
     expect(database_path('ecb/eurofxref-daily.xml'))->toBeFile();
 });
 
-it('can process fluent response', function () {
+it('can process fluent response', function (): void {
     $driver = m::mock(EuropeanCentralBank::class);
 
     $attributes = [
@@ -49,7 +51,7 @@ it('can process fluent response', function () {
 
     expect($rate->toArray())->toEqual([
         'base' => 'USD',
-        'driver' => get_class($driver),
+        'driver' => $driver::class,
         'provider' => 'ecb',
         'source' => 'European Central Bank',
         'date' => '2024-01-02',
@@ -62,8 +64,7 @@ it('can process fluent response', function () {
     ]);
 });
 
-it('can read from the reference file for the euro base', function () {
-    config(['rates.testing.enabled' => false]);
+it('can read from the reference file for the euro base', function (): void {
     config(['rates.base' => 'EUR']);
     config(['rates.driver' => EuropeanCentralBank::class]);
     config(['rates.ecb.local.path' => __DIR__.'/fixtures/eurofxref-daily.xml']);
@@ -88,8 +89,7 @@ it('can read from the reference file for the euro base', function () {
     ]);
 });
 
-it('can rebase rates for a non-euro base', function () {
-    config(['rates.testing.enabled' => false]);
+it('can rebase rates for a non-euro base', function (): void {
     config(['rates.base' => 'USD']);
     config(['rates.driver' => EuropeanCentralBank::class]);
     config(['rates.ecb.local.path' => __DIR__.'/fixtures/eurofxref-daily.xml']);

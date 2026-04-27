@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Tests;
 
 use AtoBeach\Rates\Drivers\FawazAhmed;
@@ -8,7 +10,7 @@ use AtoBeach\Rates\Rate;
 use Illuminate\Support\Fluent;
 use Mockery as m;
 
-it('it can process fluent response', function () {
+it('it can process fluent response', function (): void {
     $driver = m::mock(FawazAhmed::class)->makePartial();
 
     $attributes = [
@@ -31,7 +33,7 @@ it('it can process fluent response', function () {
 
     expect($rate->toArray())->toEqual([
         'base' => 'USD',
-        'driver' => get_class($driver),
+        'driver' => $driver::class,
         'provider' => 'fawazahmed',
         'source' => 'Fawaz Ahmed Currency API',
         'date' => '2024-01-02',
@@ -43,7 +45,7 @@ it('it can process fluent response', function () {
     ]);
 });
 
-it('it builds urls with lowercase base', function () {
+it('it builds urls with lowercase base', function (): void {
     $driver = m::mock(FawazAhmed::class);
     $driver->makePartial();
 

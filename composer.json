@@ -64,5 +64,9 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true
         }
+    },
+    "scripts": {
+        "lint": "pint",
+        "test": "pest"
     }
 }

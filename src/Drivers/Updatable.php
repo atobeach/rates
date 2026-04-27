@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Drivers;
 
 use Illuminate\Console\Command;

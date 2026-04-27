@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Drivers;
 
 use AtoBeach\Rates\Conversion;
 use AtoBeach\Rates\Rate;
-use AtoBeach\Rates\Request;
+use DateTimeImmutable;
+use DateTimeZone;
 use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
@@ -14,8 +17,10 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use SimpleXMLElement;
 
-class EuropeanCentralBank extends Driver implements Updatable
+final class EuropeanCentralBank extends Driver implements Updatable
 {
+    protected const PROVIDER = 'ecb';
+
     /**
      * Get the unix timestamp until which ECB rates are considered fresh.
      *
@@ -27,7 +32,7 @@ class EuropeanCentralBank extends Driver implements Updatable
      */
     public function freshUntil(): ?int
     {
-        $now = new \DateTimeImmutable('now', new \DateTimeZone('CET'));
+        $now = new DateTimeImmutable('now', new DateTimeZone('CET'));
         $nextUpdate = $now->setTime(16, 15);
 
         if ($now >= $nextUpdate) {
@@ -76,7 +81,6 @@ class EuropeanCentralBank extends Driver implements Updatable
      */
     protected function hydrate(Rate $rate, Fluent $data): Rate
     {
-        $rate->provider = 'ecb';
         $rate->source = 'European Central Bank';
         $rate->date = $data->date;
         $rate->rates = (array) ($data->rates ?? []);
@@ -87,26 +91,24 @@ class EuropeanCentralBank extends Driver implements Updatable
     /**
      * {@inheritdoc}
      */
-    protected function process(Request $request): Fluent|false
+    protected function process(string $base): ?Fluent
     {
-        return rescue(function () use ($request) {
+        return rescue(function () use ($base) {
             $rates = $this->fetchRates();
-
-            $base = $request->getBase();
 
             // ECB reference rates are always quoted against EUR. When a
             // different base is requested, convert the entire table
             // so rates remain consistent with the requested base.
             if ($base !== 'EUR') {
                 if (! isset($rates['rates'][$base])) {
-                    return false;
+                    return null;
                 }
 
                 $rates['rates'] = $this->rebase($rates['rates'], $base);
             }
 
             return new Fluent($rates);
-        }, false, false);
+        });
     }
 
     /**

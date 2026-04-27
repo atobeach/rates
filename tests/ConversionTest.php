@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Tests;
 
 use AtoBeach\Rates\Conversion;
@@ -8,7 +10,7 @@ use AtoBeach\Rates\Exceptions\ConversionException;
 use AtoBeach\Rates\Facades\Rates;
 use AtoBeach\Rates\Rate;
 
-it('converts via the facade with all arguments', function () {
+it('converts via the facade with all arguments', function (): void {
     Rates::fake([
         'EUR' => Rate::make(['rates' => ['GBP' => 0.8612]]),
     ]);
@@ -18,7 +20,7 @@ it('converts via the facade with all arguments', function () {
     expect($result)->toBe('4.31');
 });
 
-it('converts via the fluent builder', function () {
+it('converts via the fluent builder', function (): void {
     Rates::fake([
         'EUR' => Rate::make(['rates' => ['GBP' => 0.8612]]),
     ]);
@@ -30,7 +32,7 @@ it('converts via the fluent builder', function () {
     expect($result)->toBe('4.31');
 });
 
-it('converts from a Rate instance', function () {
+it('converts from a Rate instance', function (): void {
     $rate = Rate::make([
         'base' => 'EUR',
         'driver' => 'test',
@@ -41,7 +43,7 @@ it('converts from a Rate instance', function () {
     expect($rate->convert(100, to: Currency::JPY))->toBe('16152');
 });
 
-it('converts using the fluent builder from a Rate instance', function () {
+it('converts using the fluent builder from a Rate instance', function (): void {
     $rate = Rate::make([
         'base' => 'USD',
         'driver' => 'test',
@@ -55,7 +57,7 @@ it('converts using the fluent builder from a Rate instance', function () {
     expect($conversion->to(Currency::GBP))->toBe('7.80');
 });
 
-it('accepts string currency codes', function () {
+it('accepts string currency codes', function (): void {
     $rate = Rate::make([
         'base' => 'EUR',
         'driver' => 'test',
@@ -65,7 +67,7 @@ it('accepts string currency codes', function () {
     expect($rate->convert(5, to: 'GBP'))->toBe('4.31');
 });
 
-it('respects minor units for zero-decimal currencies', function () {
+it('respects minor units for zero-decimal currencies', function (): void {
     $rate = Rate::make([
         'base' => 'USD',
         'driver' => 'test',
@@ -76,7 +78,7 @@ it('respects minor units for zero-decimal currencies', function () {
     expect($rate->convert(10, to: Currency::JPY))->toBe('1552');
 });
 
-it('respects minor units for three-decimal currencies', function () {
+it('respects minor units for three-decimal currencies', function (): void {
     $rate = Rate::make([
         'base' => 'USD',
         'driver' => 'test',
@@ -87,7 +89,7 @@ it('respects minor units for three-decimal currencies', function () {
     expect($rate->convert(10, to: Currency::BHD))->toBe('3.760');
 });
 
-it('allows overriding precision', function () {
+it('allows overriding precision', function (): void {
     $rate = Rate::make([
         'base' => 'EUR',
         'driver' => 'test',
@@ -98,7 +100,7 @@ it('allows overriding precision', function () {
     expect($rate->convert(5)->to(Currency::GBP, precision: 0))->toBe('4');
 });
 
-it('throws when target currency is not in rates', function () {
+it('throws when target currency is not in rates', function (): void {
     $rate = Rate::make([
         'base' => 'EUR',
         'driver' => 'test',
@@ -108,13 +110,13 @@ it('throws when target currency is not in rates', function () {
     $rate->convert(5)->to(Currency::JPY);
 })->throws(ConversionException::class, 'No exchange rate available for [JPY] from base [EUR].');
 
-it('throws when no source currency is set', function () {
+it('throws when no source currency is set', function (): void {
     $conversion = new Conversion(5);
 
     $conversion->to(Currency::GBP);
 })->throws(ConversionException::class, 'No source currency specified.');
 
-it('uses bcmath for precise multiplication', function () {
+it('uses bcmath for precise multiplication', function (): void {
     // This test verifies that we don't lose precision due to
     // floating-point multiplication. 0.1 + 0.2 != 0.3 in IEEE 754,
     // but bcmul("100", "0.003", 14) is exact.
@@ -128,7 +130,7 @@ it('uses bcmath for precise multiplication', function () {
     expect($rate->convert(100, to: 'FOO'))->toBe('0.30');
 });
 
-it('rounds correctly with half-up rounding', function () {
+it('rounds correctly with half-up rounding', function (): void {
     // 5 * 0.8615 = 4.3075 → rounds to 4.31 (half-up)
     expect(Conversion::bcround('4.3075', 2))->toBe('4.31');
 
@@ -145,7 +147,7 @@ it('rounds correctly with half-up rounding', function () {
     expect(Conversion::bcround('-4.3075', 2))->toBe('-4.31');
 });
 
-it('handles the fake convert shortcut', function () {
+it('handles the fake convert shortcut', function (): void {
     Rates::fake([
         'USD' => Rate::make(['rates' => ['EUR' => 0.92]]),
     ]);
@@ -155,7 +157,7 @@ it('handles the fake convert shortcut', function () {
     expect($result)->toBe('92.00');
 });
 
-it('caches the resolved rate across multiple to() calls', function () {
+it('caches the resolved rate across multiple to() calls', function (): void {
     Rates::fake([
         'EUR' => Rate::make(['rates' => ['GBP' => 0.8612, 'USD' => 1.0961, 'JPY' => 161.52]]),
     ]);
@@ -168,7 +170,7 @@ it('caches the resolved rate across multiple to() calls', function () {
     expect($conversion->to(Currency::JPY))->toBe('1615');
 });
 
-it('accepts Currency enum on Rates::get()', function () {
+it('accepts Currency enum on Rates::get()', function (): void {
     Rates::fake([
         'EUR' => Rate::make(['rates' => ['GBP' => 0.8612]]),
     ]);
@@ -177,4 +179,33 @@ it('accepts Currency enum on Rates::get()', function () {
 
     expect($rate)->toBeInstanceOf(Rate::class);
     expect($rate->base)->toBe('EUR');
+});
+
+it('converts to many target currencies in one call', function (): void {
+    $rate = Rate::make([
+        'base' => 'USD',
+        'driver' => 'test',
+        'rates' => ['EUR' => 0.92, 'GBP' => 0.78, 'JPY' => 155.23],
+    ]);
+
+    $result = $rate->convert(100)->toMany([Currency::EUR, 'GBP', Currency::JPY]);
+
+    expect($result)->toBe([
+        'EUR' => '92.00',
+        'GBP' => '78.00',
+        'JPY' => '15523',
+    ]);
+});
+
+it('exposes convertMany() shortcut on Rate', function (): void {
+    $rate = Rate::make([
+        'base' => 'USD',
+        'driver' => 'test',
+        'rates' => ['EUR' => 0.92, 'GBP' => 0.78],
+    ]);
+
+    expect($rate->convertMany(100, ['EUR', 'GBP']))->toBe([
+        'EUR' => '92.00',
+        'GBP' => '78.00',
+    ]);
 });

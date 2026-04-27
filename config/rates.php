@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use AtoBeach\Rates\Drivers\EuropeanCentralBank;
 use AtoBeach\Rates\Drivers\ExchangeRateApi;
 use AtoBeach\Rates\Drivers\FawazAhmed;
@@ -66,6 +68,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Bases to Warm
+    |--------------------------------------------------------------------------
+    |
+    | The list of base currencies the "rates:refresh" command should warm
+    | when run with no arguments. List every base your application fetches
+    | — including the "from" side of any conversions, since each conversion
+    | fetches a fresh rate keyed by its source currency.
+    |
+    | Defaults to [config('rates.base')] when this key is not set.
+    |
+    */
+
+    'bases' => [
+        env('RATES_BASE', 'USD'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Cache
     |--------------------------------------------------------------------------
     |
@@ -104,6 +124,14 @@ return [
         'prefix' => 'rates',
         'ttl' => 'daily',
         'stale_ttl' => 60 * 60 * 6, // Stale-while-revalidate: 6 hours
+
+        /*
+         * When enabled, "Rates::get()" only reads from the cache — a miss
+         * returns null instead of falling back to a live driver fetch.
+         * Use this with a scheduled "rates:refresh" command to keep the
+         * cache warm without making API calls during request handling.
+         */
+        'cache_only' => (bool) env('RATES_CACHE_ONLY', false),
     ],
 
     /*
@@ -120,23 +148,6 @@ return [
     'http' => [
         'timeout' => 3,
         'connect_timeout' => 3,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Localhost Testing
-    |--------------------------------------------------------------------------
-    |
-    | If your running your website locally and want to test different
-    | base currencies to see rate retrieval, set 'enabled' to true.
-    |
-    | The testing base currency defaults to US Dollars.
-    |
-    */
-
-    'testing' => [
-        'base' => 'USD',
-        'enabled' => env('RATES_TESTING', true),
     ],
 
     /*

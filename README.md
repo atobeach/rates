@@ -5,7 +5,7 @@ Retrieve exchange rates for a base currency using various services (online & loc
 </p>
 
 <p align="center">
-<a href="https://github.com/atobeach/rates/actions"><img src="https://img.shields.io/github/actions/workflow/status/atobeach/rates/run-tests.yml?branch=master&style=flat-square" alt="Build status"></a>
+<a href="https://github.com/atobeach/rates/actions"><img src="https://img.shields.io/github/actions/workflow/status/atobeach/rates/run-tests.yml?branch=main&style=flat-square" alt="Build status"></a>
 <a href="https://packagist.org/packages/atobeach/rates"><img src="https://img.shields.io/packagist/dt/atobeach/rates.svg?style=flat-square" alt="Number of downloads"></a>
 <a href="https://packagist.org/packages/atobeach/rates"><img src="https://img.shields.io/packagist/l/atobeach/rates.svg?style=flat-square" alt="MIT license"></a>
 </p>
@@ -15,14 +15,17 @@ Retrieve exchange rates for a base currency using various services (online & loc
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
+- [Currency enum](#currency-enum)
+- [Conversion](#conversion)
+- [Caching](#caching)
 - [Testing](#testing)
 - [Drivers](#drivers)
 - [Versioning](#versioning)
 
 ## Requirements
 
-- PHP >= 8.1
-- Laravel >= 8.0
+- PHP >= 8.2
+- Laravel >= 10.0
 
 ## Installation
 
@@ -45,23 +48,280 @@ php artisan vendor:publish --provider="AtoBeach\Rates\RatesServiceProvider"
 ```php
 use AtoBeach\Rates\Facades\Rates;
 
-if ($rate = Rates::get()) {
-    // Successfully retrieved rates.
-    echo $rate->rates['EUR'];
-} else {
-    // Failed retrieving rates.
+$rate = Rates::get();
+
+if ($rate === null) {
+    // No driver in the chain produced rates.
+    return;
 }
+
+echo $rate->rate('EUR'); // 0.92
 ```
 
-> **Important**:
-> - This method retrieves the configured default base currency via `config('rates.base')`.
-> - In the default configuration, `testing.enabled` is active, the returned base currency is `USD`. Disable it to use the configured default base.
+If you'd rather throw on miss (similar to Eloquent's `findOrFail`):
+
+```php
+use AtoBeach\Rates\Exceptions\RatesUnavailableException;
+
+try {
+    $rate = Rates::getOrFail();
+} catch (RatesUnavailableException $e) {
+    // ...
+}
+
+echo $rate->rate('EUR');
+```
+
+> **Note**: With no argument, `Rates::get()` resolves the default base from `config('rates.base')` (defaults to `USD`). Set the `RATES_BASE` env var to override.
 
 ### Retrieve rates for a specific base currency
 
 ```php
 $rate = Rates::get('EUR');
 ```
+
+You may pass either a string or the `Currency` enum:
+
+```php
+use AtoBeach\Rates\Currency;
+
+$rate = Rates::get(Currency::EUR);
+```
+
+The returned `Rate` object exposes the resolved data:
+
+```php
+$rate->base;       // 'EUR'
+$rate->rates;      // ['USD' => 1.09, 'GBP' => 0.85, ...]
+$rate->source;     // e.g. 'European Central Bank'
+$rate->date;       // ISO 8601 date the rates are for
+$rate->timestamp;  // unix timestamp the rates were last updated
+$rate->driver;     // FQCN of the driver that produced the rate
+$rate->fromCache;  // true when the rate was served from cache
+```
+
+It also exposes a few helper methods:
+
+```php
+$rate->rate('EUR');                 // 0.92 — the exchange rate for the target currency, or null if missing.
+$rate->rate(Currency::EUR);         // enum form
+$rate->convert(100, 'EUR');         // Convert from this rate's base currency. See "Conversion".
+$rate->convertMany(100, ['EUR', 'GBP']);
+$rate->updatedAt();                 // ?Carbon — uses timestamp, falls back to the date string.
+$rate->isFresh();                   // True when within the freshness window (always true if uncached).
+$rate->isStale();                   // True when served from cache past its freshness window.
+$rate->isEmpty();                   // True when no rate data was hydrated (used by the fallback chain).
+$rate->toArray();                   // Array form (cache metadata excluded).
+json_encode($rate);                 // JSON-encoded form via JsonSerializable.
+```
+
+`Rate` is `Macroable`, so you can extend it with your own helpers:
+
+```php
+use AtoBeach\Rates\Rate;
+
+Rate::macro('inMillions', fn () => array_map(fn ($r) => $r * 1_000_000, $this->rates));
+
+$rate->inMillions(); // ['EUR' => 920000.0, ...]
+```
+
+`Rate::make([...])` is the static factory used to construct rates manually — handy in tests and when implementing custom drivers. Snake-cased keys are automatically camel-cased to property names.
+
+## Currency enum
+
+`AtoBeach\Rates\Currency` is a backed enum covering the ISO 4217 currency codes. Most public APIs in the package accept either a string code or the enum case interchangeably:
+
+```php
+use AtoBeach\Rates\Currency;
+
+Rates::get(Currency::EUR);
+Rates::convert(100, Currency::USD, Currency::JPY);
+$rate->convert(100, Currency::GBP);
+```
+
+The enum provides three helpers:
+
+```php
+Currency::USD->label();       // 'US Dollar'
+Currency::USD->symbol();      // '$'
+Currency::USD->minorUnits();  // 2 — used to round conversions correctly per ISO 4217
+Currency::USD->format(1234.5); // '$1,234.50'
+```
+
+`format()` uses thousands-separated decimal notation prefixed with the currency symbol. For locale-aware output (e.g. `1.234,56 €` in `de_DE`), use Laravel's `Number::currency()` helper instead.
+
+## Conversion
+
+Rates ships with a fluent currency conversion API backed by `bcmath` for precision-safe
+arithmetic. Conversions return a string by default — cast to `(float)` only if you accept
+IEEE 754 limitations.
+
+### One-shot conversion
+
+```php
+use AtoBeach\Rates\Facades\Rates;
+
+Rates::convert(100, 'USD', 'EUR'); // '92.00'
+```
+
+### Fluent builder
+
+Omit the target currency to get a `Conversion` builder back:
+
+```php
+Rates::convert(100)->from('USD')->to('EUR');     // '92.00'
+Rates::convert(100, 'USD')->to('EUR');           // '92.00'
+```
+
+### Converting from an existing Rate
+
+If you already have a `Rate` instance, you can convert from it directly without re-fetching:
+
+```php
+$rate = Rates::get('USD');
+
+$rate->convert(100, 'EUR'); // '92.00'
+$rate->convert(100)->to('EUR'); // builder form
+```
+
+### Bulk conversion
+
+Convert one amount into many target currencies in a single call:
+
+```php
+Rates::convert(100)->from('USD')->toMany(['EUR', 'GBP', Currency::JPY]);
+// ['EUR' => '92.00', 'GBP' => '78.00', 'JPY' => '15523']
+
+$rate->convertMany(100, ['EUR', 'GBP']);
+// ['EUR' => '92.00', 'GBP' => '78.00']
+```
+
+### Currency enum and rounding precision
+
+You may pass either strings or the `Currency` enum to `from()` / `to()`. When the target
+is a `Currency` (or a recognised string code), the result is rounded using ISO 4217
+minor units — so JPY rounds to 0 decimals, BHD to 3, and most others to 2. You can
+override the precision explicitly:
+
+```php
+use AtoBeach\Rates\Currency;
+
+Rates::convert(100, Currency::USD, Currency::JPY);     // '15234' (0 decimals)
+Rates::convert(100, 'USD')->to(Currency::EUR, 4);      // '92.0000'
+```
+
+## Caching
+
+When enabled, resolved rates are cached so repeated calls don't hit the upstream API.
+Rates uses a stale-while-revalidate strategy: once a cached rate passes the `ttl`
+threshold it is served immediately while a fresh copy is fetched in the background
+after the response is sent. The `stale_ttl` controls the absolute eviction window —
+once exceeded, the next call resolves synchronously.
+
+Caching is disabled by default. Enable it via `RATES_CACHE_ENABLED=true` or in
+`config/rates.php`:
+
+```php
+'cache' => [
+    'enabled' => true,
+    'store' => null,        // null = default Laravel cache store
+    'prefix' => 'rates',
+    'ttl' => 'daily',       // 'daily' | 'hourly' | integer seconds
+    'stale_ttl' => 60 * 60 * 6,
+    'cache_only' => false,  // true = read from cache only, no live fetch
+],
+```
+
+### TTL strategies
+
+The `ttl` may be an integer (a rolling window in seconds) or a strategy string:
+
+- `'daily'` — all rates expire at midnight UTC, keeping every base currency in sync
+  for the whole day.
+- `'hourly'` — all rates expire on the hour boundary.
+- An integer such as `3600` — rolling window of N seconds from the fetch time.
+
+Fixed boundaries like `'daily'` ensure that rates for different base currencies always
+come from the same refresh cycle, avoiding subtle cross-currency inconsistencies.
+
+Drivers that know their own refresh schedule (e.g. the European Central Bank publishes
+once daily at ~16:00 CET) override the configured `ttl` automatically so rates stay
+fresh as long as possible. You can implement this on a custom driver by overriding
+`Driver::freshUntil(): ?int`.
+
+### Cache-only mode
+
+If you'd rather your application *never* makes a live API call during a
+request, set `cache.cache_only = true` (or `RATES_CACHE_ONLY=true`).
+
+In this mode:
+
+- `Rates::get($base)` returns the cached value, or `null` on cache miss.
+- `Rates::convert(...)` likewise returns null when the source rate isn't
+  cached — your code is responsible for handling that.
+- `Rates::refresh($base)` still fetches live (it's the only path that
+  populates the cache).
+- The `rates:refresh` command works as a normal scheduled job.
+
+This is the right mode if you want predictable request latency and have a
+scheduler keeping the cache warm:
+
+```php
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('rates:refresh')->hourly();
+```
+
+### Long-running processes
+
+The background refresh runs via the framework's terminating callback, so it fires after
+the HTTP response is sent. In long-running processes (queue workers, daemons) the
+callback may not fire until the process shuts down — stale rates may persist until the
+cache entry fully expires (`stale_ttl`).
+
+### Flushing and refreshing
+
+Two helpers manage cached rates explicitly:
+
+```php
+Rates::flush();         // forget every cached base
+Rates::flush('USD');    // forget a single base
+Rates::refresh('USD');  // bypass the cache, resolve fresh, write through
+```
+
+`refresh()` is useful in scheduled jobs that want to warm the cache ahead of traffic.
+Both helpers are no-ops when caching is disabled.
+
+### Scheduled refresh command
+
+A `rates:refresh` command is included to keep your cache warm. By default it
+refreshes every base listed in `config('rates.bases')`:
+
+```php
+// config/rates.php
+'bases' => ['USD', 'EUR', 'GBP'],
+```
+
+> **Tip**: list every base your application *fetches* — including the "from"
+> side of any conversions, since each `Rates::convert($amount, $from, $to)`
+> call fetches a fresh rate keyed by `$from`.
+
+Schedule it however you like — for daily-aligned rates, run it at midnight UTC:
+
+```php
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('rates:refresh')->dailyAt('00:00');
+```
+
+You can also pass bases explicitly, bypassing the config:
+
+```bash
+php artisan rates:refresh USD EUR
+```
+
+The command prints one line per base (✓ or ✗) and exits non-zero when any
+base could not be resolved, so it plays nicely with monitoring.
 
 ## Testing
 
@@ -97,12 +357,12 @@ Rates::fake([
 $rate = Rates::get($anyBase); // Rate
 ```
 
-If no expectations are given, or an expectation is not matched, `Rates::get` will return `false`:
+If no expectations are given, or an expectation is not matched, `Rates::get` will return `null`:
 
 ```php
 Rates::fake();
 
-Rates::get($anyBase); // false
+Rates::get($anyBase); // null
 ```
 
 If your application attempts to retrieve rates for multiple base currencies, you may provide multiple base currency expectation patterns:
@@ -133,6 +393,24 @@ Rates::fake([
         // ...
     ]),
 ]);
+```
+
+### Assertions
+
+`Rates::fake()` returns a `RatesFake` you can assert against — similar to `Http::fake()` / `Http::assertSent()`:
+
+```php
+$fake = Rates::fake([
+    'USD' => Rate::make(['rates' => ['EUR' => 0.92]]),
+]);
+
+// ... your code under test ...
+
+$fake->assertGot('USD');                                       // a fetch happened for USD
+$fake->assertGot(Currency::USD);                               // enum form
+$fake->assertGot(fn ($base) => str_starts_with($base, 'US'));  // closure truth test
+$fake->assertNotGot('GBP');                                    // no fetch for GBP
+$fake->assertNothingFetched();                                 // no fetches at all
 ```
 
 ## Drivers
@@ -207,14 +485,13 @@ namespace App\Rates\Drivers;
 use Illuminate\Support\Fluent;
 use Illuminate\Support\Facades\Http;
 use AtoBeach\Rates\Rate;
-use AtoBeach\Rates\Request;
 use AtoBeach\Rates\Drivers\Driver;
 
 class MyDriver extends Driver
 {
-    protected function process(Request $request): Fluent
+    protected function process(string $base): ?Fluent
     {
-         $response = Http::get("https://driver-url.com", ['base' => $request->getBase()]);
+         $response = Http::get('https://driver-url.com', ['base' => $base]);
 
          return new Fluent($response->json());
     }
@@ -227,6 +504,8 @@ class MyDriver extends Driver
     }
 }
 ```
+
+Return `null` from `process()` to skip the driver and let the chain fall through to the next fallback.
 
 Then, insert your driver class name into the configuration file:
 

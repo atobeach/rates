@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Tests;
 
 use AtoBeach\Rates\Drivers\ApilayerCurrencyData;
@@ -11,7 +13,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Fluent;
 use Mockery as m;
 
-it('it can process fluent response', function () {
+it('it can process fluent response', function (): void {
     $driver = m::mock(ApilayerCurrencyData::class);
 
     $attributes = [
@@ -39,7 +41,7 @@ it('it can process fluent response', function () {
 
     expect($rate->toArray())->toEqual([
         'base' => 'USD',
-        'driver' => get_class($driver),
+        'driver' => $driver::class,
         'provider' => 'apilayer_currency_data',
         'source' => 'Apilayer Currency Data',
         'date' => gmdate('Y-m-d', 1_704_153_601),
@@ -51,10 +53,10 @@ it('it can process fluent response', function () {
     ]);
 });
 
-it('it falls back and logs when the api returns a failure response', function () {
+it('it falls back and logs when the api returns a failure response', function (): void {
     Log::shouldReceive('warning')
         ->once()
-        ->with(m::on(fn ($message) => str_contains($message, 'apilayer_currency_data') && str_contains($message, 'valid API Access Key')));
+        ->with(m::on(fn ($message): bool => str_contains((string) $message, 'apilayer_currency_data') && str_contains((string) $message, 'valid API Access Key')));
 
     $fallback = m::mock(Driver::class)->shouldAllowMockingProtectedMethods();
     $fallback->shouldReceive('get')->once()->andReturn(new Rate);
@@ -72,14 +74,13 @@ it('it falls back and logs when the api returns a failure response', function ()
         ],
     ]));
 
-    $driver->fallback($fallback);
-
     Rates::setDriver($driver);
+    Rates::setFallbacks([$fallback]);
 
     expect(Rates::get())->toBeInstanceOf(Rate::class);
 });
 
-it('it sends the apikey header on http calls', function () {
+it('it sends the apikey header on http calls', function (): void {
     config()->set('rates.apilayer_currency_data.key', 'test-key-123');
 
     Http::fake([

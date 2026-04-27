@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Tests;
 
 use AtoBeach\Rates\Drivers\ExchangeRateApi;
@@ -8,7 +10,7 @@ use AtoBeach\Rates\Rate;
 use Illuminate\Support\Fluent;
 use Mockery as m;
 
-it('it can process fluent response', function () {
+it('it can process fluent response', function (): void {
     $driver = m::mock(ExchangeRateApi::class)->makePartial();
 
     $response = new Fluent([
@@ -34,7 +36,7 @@ it('it can process fluent response', function () {
 
     expect($rate->toArray())->toEqual([
         'base' => 'USD',
-        'driver' => get_class($driver),
+        'driver' => $driver::class,
         'provider' => 'exchangerate-api',
         'source' => 'ExchangeRate-API',
         'date' => date('Y-m-d', 1_704_153_601),
@@ -46,7 +48,7 @@ it('it can process fluent response', function () {
     ]);
 });
 
-it('it can make requests with a key', function () {
+it('it can make requests with a key', function (): void {
     config(['rates.exchange_rate_api.key' => 'ABC1234']);
 
     $driver = m::mock(ExchangeRateApi::class);
@@ -55,7 +57,7 @@ it('it can make requests with a key', function () {
     expect($driver->url('USD'))->toEqual('https://v6.exchangerate-api.com/v6/ABC1234/latest/USD');
 });
 
-it('it can make requests without a key', function () {
+it('it can make requests without a key', function (): void {
     $driver = m::mock(ExchangeRateApi::class);
     $driver->makePartial();
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Tests;
 
 use AtoBeach\Rates\Drivers\Config;
@@ -7,8 +9,7 @@ use AtoBeach\Rates\Drivers\Driver;
 use AtoBeach\Rates\Facades\Rates;
 use AtoBeach\Rates\Rate;
 
-it('can use config-backed rates', function () {
-    config(['rates.testing.enabled' => false]);
+it('can use config-backed rates', function (): void {
     config(['rates.base' => 'USD']);
     config(['rates.driver' => Config::class]);
     config(['rates.fallbacks' => []]);
@@ -39,8 +40,7 @@ it('can use config-backed rates', function () {
     ]);
 });
 
-it('will gracefully fall back if no rates are configured for the base', function () {
-    config(['rates.testing.enabled' => false]);
+it('will gracefully fall back if no rates are configured for the base', function (): void {
     config(['rates.base' => 'USD']);
     config(['rates.driver' => Config::class]);
     config(['rates.fallbacks' => [Driver::class]]);

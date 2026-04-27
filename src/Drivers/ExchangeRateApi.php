@@ -1,12 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Drivers;
 
 use AtoBeach\Rates\Rate;
 use Illuminate\Support\Fluent;
 
-class ExchangeRateApi extends HttpDriver
+final class ExchangeRateApi extends HttpDriver
 {
+    protected const PROVIDER = 'exchangerate-api';
+
     /**
      * {@inheritdoc}
      */
@@ -24,7 +28,6 @@ class ExchangeRateApi extends HttpDriver
      */
     protected function hydrate(Rate $rate, Fluent $data): Rate
     {
-        $rate->provider = 'exchangerate-api';
         $rate->source = 'ExchangeRate-API';
         $rate->rates = (array) ($data->conversion_rates ?? $data->rates ?? []);
         $rate->timestamp = $data->time_last_update_unix;
