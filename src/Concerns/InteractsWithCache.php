@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AtoBeach\Rates\Concerns;
 
+use AtoBeach\Rates\Contracts\Driver;
 use AtoBeach\Rates\Currency;
-use AtoBeach\Rates\Drivers\Driver;
 use AtoBeach\Rates\Rate;
 use DateTimeImmutable;
 use DateTimeZone;

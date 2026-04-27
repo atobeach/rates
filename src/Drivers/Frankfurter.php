@@ -7,7 +7,7 @@ namespace AtoBeach\Rates\Drivers;
 use AtoBeach\Rates\Rate;
 use Illuminate\Support\Fluent;
 
-final class Frankfurter extends HttpDriver
+class Frankfurter extends HttpDriver
 {
     protected const PROVIDER = 'frankfurter';
 

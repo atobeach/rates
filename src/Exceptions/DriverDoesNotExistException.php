@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AtoBeach\Rates\Exceptions;
 
-final class DriverDoesNotExistException extends RatesException
+class DriverDoesNotExistException extends RatesException
 {
     /**
      * Create a new exception for the non-existent driver.

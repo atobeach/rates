@@ -475,17 +475,46 @@ when you prefer to manage a small set of known rates yourself:
 ],
 ```
 
+### Built-in driver names
+
+Drivers are referenced by short string names in `config/rates.php`:
+
+| Name                       | Class                                              |
+|----------------------------|----------------------------------------------------|
+| `frankfurter`              | `AtoBeach\Rates\Drivers\Frankfurter`               |
+| `exchange-rate-api`        | `AtoBeach\Rates\Drivers\ExchangeRateApi`           |
+| `openexchangerates`        | `AtoBeach\Rates\Drivers\OpenExchangeRates`         |
+| `fixer`                    | `AtoBeach\Rates\Drivers\Fixer`                     |
+| `currencylayer`            | `AtoBeach\Rates\Drivers\CurrencyLayer`             |
+| `exchangerate-host`        | `AtoBeach\Rates\Drivers\ExchangeRateHost`          |
+| `apilayer-currency-data`   | `AtoBeach\Rates\Drivers\ApilayerCurrencyData`      |
+| `fawazahmed`               | `AtoBeach\Rates\Drivers\FawazAhmed`                |
+| `ecb`                      | `AtoBeach\Rates\Drivers\EuropeanCentralBank`       |
+| `config`                   | `AtoBeach\Rates\Drivers\Config`                    |
+
 ### Creating your own drivers
 
-To create your own driver, simply create a class in your application, and extend the abstract Driver:
+The driver layer follows Laravel's manager pattern, with a public contract
+and a template-method base class:
+
+- `AtoBeach\Rates\Contracts\Driver` — the interface the manager depends on
+  (`get()` and `freshUntil()`).
+- `AtoBeach\Rates\Drivers\Driver` — the abstract template-method base. Handles
+  orchestration of `get()` and exposes two hooks: `process()` (fetch raw rate
+  data) and `hydrate()` (populate the `Rate` object).
+- `AtoBeach\Rates\Drivers\HttpDriver` — extends the abstract `Driver` and
+  provides `process()` for you, so HTTP-backed drivers only need `url()` and
+  `hydrate()`.
+
+To create your own driver, extend the abstract base:
 
 ```php
 namespace App\Rates\Drivers;
 
-use Illuminate\Support\Fluent;
-use Illuminate\Support\Facades\Http;
-use AtoBeach\Rates\Rate;
 use AtoBeach\Rates\Drivers\Driver;
+use AtoBeach\Rates\Rate;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Fluent;
 
 class MyDriver extends Driver
 {
@@ -507,23 +536,30 @@ class MyDriver extends Driver
 
 Return `null` from `process()` to skip the driver and let the chain fall through to the next fallback.
 
-Then, insert your driver class name into the configuration file:
+Register it on the manager (typically in a service provider's `boot()`),
+then reference its name in the config:
+
+```php
+// AppServiceProvider::boot()
+
+Rates::extend('my-driver', fn () => new \App\Rates\Drivers\MyDriver);
+```
 
 ```php
 // config/rates.php
 
-'driver' => App\Rates\Drivers\MyDriver::class,
+'driver' => 'my-driver',
 ```
 
-If you're fetching rates using an HTTP service, it may be useful to extend the `HttpDriver`
-to reduce the code you need to write:
+If you're fetching rates using an HTTP service, extend `HttpDriver` to reduce
+boilerplate:
 
 ```php
 namespace App\Rates\Drivers;
 
-use Illuminate\Support\Fluent;
-use AtoBeach\Rates\Rate;
 use AtoBeach\Rates\Drivers\HttpDriver;
+use AtoBeach\Rates\Rate;
+use Illuminate\Support\Fluent;
 
 class MyDriver extends HttpDriver
 {
@@ -537,6 +573,29 @@ class MyDriver extends HttpDriver
         $rate->rates = (array) $data->rates;
 
         return $rate;
+    }
+}
+```
+
+If you need full control over rate resolution (skipping the template method
+entirely), implement the `Driver` contract directly:
+
+```php
+namespace App\Rates\Drivers;
+
+use AtoBeach\Rates\Contracts\Driver;
+use AtoBeach\Rates\Rate;
+
+class MyDriver implements Driver
+{
+    public function get(string $base): ?Rate
+    {
+        // your own resolution logic
+    }
+
+    public function freshUntil(): ?int
+    {
+        return null;
     }
 }
 ```

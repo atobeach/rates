@@ -2,11 +2,6 @@
 
 declare(strict_types=1);
 
-use AtoBeach\Rates\Drivers\EuropeanCentralBank;
-use AtoBeach\Rates\Drivers\ExchangeRateApi;
-use AtoBeach\Rates\Drivers\FawazAhmed;
-use AtoBeach\Rates\Drivers\Frankfurter;
-use AtoBeach\Rates\Drivers\OpenExchangeRates;
 use AtoBeach\Rates\Rate;
 
 return [
@@ -16,29 +11,33 @@ return [
     | Driver
     |--------------------------------------------------------------------------
     |
-    | The default driver you would like to use for rate retrieval.
+    | The default driver to use for rate retrieval. Built-in drivers:
+    |
+    | "frankfurter", "fixer", "currencylayer", "exchange-rate-api",
+    | "exchangerate-host", "openexchangerates", "fawazahmed",
+    | "apilayer-currency-data", "ecb", "config".
+    |
+    | Register your own with Rates::extend('my-driver', fn () => new MyDriver).
     |
     */
 
-    'driver' => Frankfurter::class,
+    'driver' => 'frankfurter',
 
     /*
     |--------------------------------------------------------------------------
     | Driver Fallbacks
     |--------------------------------------------------------------------------
     |
-    | The drivers you want to use to retrieve exchange rates
-    | if the above selected driver is unavailable.
-    |
-    | These will be called upon in order (first to last).
+    | The drivers used to retrieve exchange rates if the primary driver
+    | is unavailable. Tried in order, first to last.
     |
     */
 
     'fallbacks' => [
-        ExchangeRateApi::class,
-        OpenExchangeRates::class,
-        FawazAhmed::class,
-        EuropeanCentralBank::class,
+        'exchange-rate-api',
+        'openexchangerates',
+        'fawazahmed',
+        'ecb',
     ],
 
     /*

@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Traits\ForwardsCalls;
 use PHPUnit\Framework\Assert as PHPUnit;
 
-final class RatesFake
+class RatesFake
 {
     use ForwardsCalls;
 

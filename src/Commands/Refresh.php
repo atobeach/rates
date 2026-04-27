@@ -7,7 +7,7 @@ namespace AtoBeach\Rates\Commands;
 use AtoBeach\Rates\Facades\Rates;
 use Illuminate\Console\Command;
 
-final class Refresh extends Command
+class Refresh extends Command
 {
     /**
      * The signature of the console command.

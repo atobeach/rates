@@ -8,7 +8,7 @@ use AtoBeach\Rates\Commands\Refresh;
 use AtoBeach\Rates\Commands\Update;
 use Illuminate\Support\ServiceProvider;
 
-final class RatesServiceProvider extends ServiceProvider
+class RatesServiceProvider extends ServiceProvider
 {
     /**
      * Register bindings in the service container.

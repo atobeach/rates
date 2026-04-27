@@ -8,7 +8,7 @@ use AtoBeach\Rates\Rate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Fluent;
 
-final class Fixer extends HttpDriver
+class Fixer extends HttpDriver
 {
     protected const PROVIDER = 'fixer';
 

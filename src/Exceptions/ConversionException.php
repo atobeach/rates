@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AtoBeach\Rates\Exceptions;
 
-final class ConversionException extends RatesException
+class ConversionException extends RatesException
 {
     public static function missingRate(string $target, string $base): static
     {

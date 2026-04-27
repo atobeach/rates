@@ -7,28 +7,24 @@ namespace AtoBeach\Rates\Tests;
 use AtoBeach\Rates\Drivers\ExchangeRateApi;
 use AtoBeach\Rates\Facades\Rates;
 use AtoBeach\Rates\Rate;
-use Illuminate\Support\Fluent;
-use Mockery as m;
+use Illuminate\Support\Facades\Http;
 
 it('it can process fluent response', function (): void {
-    $driver = m::mock(ExchangeRateApi::class)->makePartial();
-
-    $response = new Fluent([
-        'result' => 'success',
-        'base_code' => 'USD',
-        'time_last_update_unix' => 1_704_153_601,
-        'time_last_update_utc' => 'Tue, 02 Jan 2024 00:00:01 +0000',
-        'rates' => [
-            'EUR' => 0.9123,
-            'GBP' => 0.7845,
-        ],
+    Http::fake([
+        'open.er-api.com/*' => Http::response([
+            'result' => 'success',
+            'base_code' => 'USD',
+            'time_last_update_unix' => 1_704_153_601,
+            'time_last_update_utc' => 'Tue, 02 Jan 2024 00:00:01 +0000',
+            'rates' => [
+                'EUR' => 0.9123,
+                'GBP' => 0.7845,
+            ],
+        ]),
     ]);
 
-    $driver
-        ->shouldAllowMockingProtectedMethods()
-        ->shouldReceive('process')->once()->andReturn($response);
-
-    Rates::setDriver($driver);
+    Rates::setDriver(new ExchangeRateApi);
+    Rates::setFallbacks([]);
 
     $rate = Rates::get();
 
@@ -36,7 +32,7 @@ it('it can process fluent response', function (): void {
 
     expect($rate->toArray())->toEqual([
         'base' => 'USD',
-        'driver' => $driver::class,
+        'driver' => ExchangeRateApi::class,
         'provider' => 'exchangerate-api',
         'source' => 'ExchangeRate-API',
         'date' => date('Y-m-d', 1_704_153_601),
@@ -51,15 +47,11 @@ it('it can process fluent response', function (): void {
 it('it can make requests with a key', function (): void {
     config(['rates.exchange_rate_api.key' => 'ABC1234']);
 
-    $driver = m::mock(ExchangeRateApi::class);
-    $driver->makePartial();
-
-    expect($driver->url('USD'))->toEqual('https://v6.exchangerate-api.com/v6/ABC1234/latest/USD');
+    expect((new ExchangeRateApi)->url('USD'))
+        ->toEqual('https://v6.exchangerate-api.com/v6/ABC1234/latest/USD');
 });
 
 it('it can make requests without a key', function (): void {
-    $driver = m::mock(ExchangeRateApi::class);
-    $driver->makePartial();
-
-    expect($driver->url('USD'))->toEqual('https://open.er-api.com/v6/latest/USD');
+    expect((new ExchangeRateApi)->url('USD'))
+        ->toEqual('https://open.er-api.com/v6/latest/USD');
 });

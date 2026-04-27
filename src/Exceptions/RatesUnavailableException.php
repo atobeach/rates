@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AtoBeach\Rates\Exceptions;
 
-final class RatesUnavailableException extends RatesException
+class RatesUnavailableException extends RatesException
 {
     /**
      * Create a new exception for the given base currency.

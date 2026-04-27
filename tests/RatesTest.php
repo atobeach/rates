@@ -12,18 +12,11 @@ use AtoBeach\Rates\Rate;
 use Mockery as m;
 
 it('falls back to the next driver when the primary returns null', function (): void {
-    $primary = m::mock(Driver::class)
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods();
-
-    $primary->shouldReceive('process')
-        ->once()
-        ->andReturn(null);
+    $primary = m::mock(Driver::class);
+    $primary->shouldReceive('get')->once()->andReturn(null);
 
     $fallback = m::mock(Driver::class);
-    $fallback->shouldReceive('get')
-        ->once()
-        ->andReturn(new Rate);
+    $fallback->shouldReceive('get')->once()->andReturn(new Rate);
 
     Rates::setDriver($primary);
     Rates::setFallbacks([$fallback]);
@@ -32,13 +25,8 @@ it('falls back to the next driver when the primary returns null', function (): v
 });
 
 it('returns null when no driver in the chain produces a rate', function (): void {
-    $driver = m::mock(Driver::class)
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods();
-
-    $driver->shouldReceive('process')
-        ->once()
-        ->andReturn(null);
+    $driver = m::mock(Driver::class);
+    $driver->shouldReceive('get')->once()->andReturn(null);
 
     Rates::setDriver($driver);
     Rates::setFallbacks([]);
@@ -53,10 +41,7 @@ it('throws an exception when the driver does not exist', function (): void {
 })->throws(DriverDoesNotExistException::class);
 
 it('returns the rate from getOrFail when the chain produces one', function (): void {
-    $primary = m::mock(Driver::class)
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods();
-
+    $primary = m::mock(Driver::class);
     $primary->shouldReceive('get')->once()->andReturn(Rate::make([
         'base' => 'USD',
         'driver' => 'test',
@@ -72,11 +57,8 @@ it('returns the rate from getOrFail when the chain produces one', function (): v
 it('throws RatesUnavailableException when no driver produces a rate', function (): void {
     config(['rates.base' => 'GBP']);
 
-    $driver = m::mock(Driver::class)
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods();
-
-    $driver->shouldReceive('process')->once()->andReturn(null);
+    $driver = m::mock(Driver::class);
+    $driver->shouldReceive('get')->once()->andReturn(null);
 
     Rates::setDriver($driver);
     Rates::setFallbacks([]);

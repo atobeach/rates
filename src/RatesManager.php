@@ -6,57 +6,79 @@ namespace AtoBeach\Rates;
 
 use AtoBeach\Rates\Concerns\InteractsWithCache;
 use AtoBeach\Rates\Concerns\ResolvesDrivers;
-use AtoBeach\Rates\Drivers\Driver;
+use AtoBeach\Rates\Contracts\Driver;
 use AtoBeach\Rates\Exceptions\DriverDoesNotExistException;
 use AtoBeach\Rates\Exceptions\RatesUnavailableException;
 use Illuminate\Support\Traits\Macroable;
 
-final class RatesManager
+class RatesManager
 {
     use InteractsWithCache;
     use Macroable;
     use ResolvesDrivers;
 
     /**
-     * The primary driver.
+     * Explicitly-set primary driver instance, overriding config.
      */
-    protected Driver $driver;
+    protected ?Driver $primary = null;
 
     /**
-     * The fallback drivers, in priority order.
+     * Explicitly-set fallback driver instances, overriding config.
      *
-     * @var Driver[]
+     * @var Driver[]|null
      */
-    protected array $fallbacks = [];
+    protected ?array $fallbacksOverride = null;
 
     /**
-     * Constructor.
+     * Override the primary driver with an explicit instance.
      *
-     * @throws DriverDoesNotExistException
-     */
-    public function __construct()
-    {
-        $this->setDefaultDriver();
-    }
-
-    /**
-     * Set the primary driver.
+     * Useful in tests and runtime composition. Pass null (or call
+     * setDefaultDriver()) to revert to the configured default.
      */
     public function setDriver(Driver $driver): static
     {
-        $this->driver = $driver;
+        $this->primary = $driver;
 
         return $this;
     }
 
     /**
-     * Set the fallback drivers, replacing any previously configured fallbacks.
+     * Override the fallback drivers with explicit instances.
      */
     public function setFallbacks(array $fallbacks): static
     {
-        $this->fallbacks = array_values($fallbacks);
+        $this->fallbacksOverride = array_values($fallbacks);
 
         return $this;
+    }
+
+    /**
+     * Revert primary and fallback overrides so the next access
+     * re-reads from config.
+     */
+    public function setDefaultDriver(): static
+    {
+        $this->primary = null;
+        $this->fallbacksOverride = null;
+
+        return $this;
+    }
+
+    /**
+     * Get every loaded driver, primary first.
+     *
+     * @return Driver[]
+     */
+    public function drivers(): array
+    {
+        $primary = $this->primary ?? $this->driver(config('rates.driver'));
+
+        $fallbacks = $this->fallbacksOverride ?? array_map(
+            $this->driver(...),
+            (array) config('rates.fallbacks', []),
+        );
+
+        return [$primary, ...$fallbacks];
     }
 
     /**
@@ -118,6 +140,7 @@ final class RatesManager
      * in the chain produces a rate. Use get() if a null return is acceptable.
      *
      * @throws RatesUnavailableException
+     * @throws DriverDoesNotExistException
      */
     public function getOrFail(Currency|string|null $base = null): Rate
     {

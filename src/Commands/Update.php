@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AtoBeach\Rates\Commands;
 
-use AtoBeach\Rates\Drivers\Updatable;
+use AtoBeach\Rates\Contracts\Updatable;
 use AtoBeach\Rates\Facades\Rates;
 use Illuminate\Console\Command;
 
-final class Update extends Command
+class Update extends Command
 {
     /**
      * The signature of the console command.

@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace AtoBeach\Rates\Drivers;
 
+use AtoBeach\Rates\Contracts\Driver as DriverContract;
 use AtoBeach\Rates\Rate;
 use Illuminate\Support\Fluent;
 
-abstract class Driver
+abstract class Driver implements DriverContract
 {
     /**
      * Short identifier for the upstream provider (e.g. 'frankfurter').
@@ -32,7 +33,7 @@ abstract class Driver
      * Returns null when the freshness window is unknown — the config
      * default TTL will be used instead.
      */
-    final public function freshUntil(): ?int
+    public function freshUntil(): ?int
     {
         return null;
     }
@@ -40,10 +41,13 @@ abstract class Driver
     /**
      * Resolve the rate for the given base currency.
      *
-     * Returns null when this driver cannot produce a rate (so the
-     * manager can fall through to the next driver in the chain).
+     * This template method orchestrates {@see process()} and
+     * {@see hydrate()}. Customise via those hooks, or implement
+     * {@see DriverContract} directly for full control. Returns null
+     * when this driver cannot produce a rate (so the manager can
+     * fall through to the next driver in the chain).
      */
-    final public function get(string $base): ?Rate
+    public function get(string $base): ?Rate
     {
         $rate = $this->makeRate();
         $rate->base = $base;

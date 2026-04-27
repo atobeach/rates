@@ -9,7 +9,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Fluent;
 
-final class ApilayerCurrencyData extends HttpDriver
+class ApilayerCurrencyData extends HttpDriver
 {
     protected const PROVIDER = 'apilayer_currency_data';
 

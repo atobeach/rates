@@ -7,7 +7,7 @@ namespace AtoBeach\Rates;
 use AtoBeach\Rates\Exceptions\ConversionException;
 use Illuminate\Support\Str;
 
-final class Conversion
+class Conversion
 {
     /**
      * Internal scale used for intermediate bcmath calculations.

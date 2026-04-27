@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AtoBeach\Rates\Drivers;
 
+use AtoBeach\Rates\Contracts\Updatable;
 use AtoBeach\Rates\Conversion;
 use AtoBeach\Rates\Rate;
 use DateTimeImmutable;
@@ -17,7 +18,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use SimpleXMLElement;
 
-final class EuropeanCentralBank extends Driver implements Updatable
+class EuropeanCentralBank extends Driver implements Updatable
 {
     protected const PROVIDER = 'ecb';
 

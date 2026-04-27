@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Traits\Macroable;
 use JsonSerializable;
 
-final class Rate implements Arrayable, JsonSerializable
+class Rate implements Arrayable, JsonSerializable
 {
     use Macroable;
 
@@ -75,7 +75,7 @@ final class Rate implements Arrayable, JsonSerializable
      */
     public static function make(array $attributes = []): static
     {
-        $instance = new self;
+        $instance = new static;
 
         foreach ($attributes as $key => $value) {
             $property = Str::camel($key);

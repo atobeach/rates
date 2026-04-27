@@ -8,7 +8,7 @@ use AtoBeach\Rates\Rate;
 use Illuminate\Support\Fluent;
 use Illuminate\Support\Str;
 
-final class FawazAhmed extends HttpDriver
+class FawazAhmed extends HttpDriver
 {
     protected const PROVIDER = 'fawazahmed';
 

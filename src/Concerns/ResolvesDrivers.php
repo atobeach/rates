@@ -4,38 +4,74 @@ declare(strict_types=1);
 
 namespace AtoBeach\Rates\Concerns;
 
+use AtoBeach\Rates\Contracts\Driver;
 use AtoBeach\Rates\Currency;
-use AtoBeach\Rates\Drivers\Driver;
+use AtoBeach\Rates\Drivers\ApilayerCurrencyData;
+use AtoBeach\Rates\Drivers\Config;
+use AtoBeach\Rates\Drivers\CurrencyLayer;
+use AtoBeach\Rates\Drivers\EuropeanCentralBank;
+use AtoBeach\Rates\Drivers\ExchangeRateApi;
+use AtoBeach\Rates\Drivers\ExchangeRateHost;
+use AtoBeach\Rates\Drivers\FawazAhmed;
+use AtoBeach\Rates\Drivers\Fixer;
+use AtoBeach\Rates\Drivers\Frankfurter;
+use AtoBeach\Rates\Drivers\OpenExchangeRates;
 use AtoBeach\Rates\Exceptions\DriverDoesNotExistException;
 use AtoBeach\Rates\Rate;
+use Closure;
+use Illuminate\Support\Str;
 
+/**
+ * Driver-resolution machinery, modelled on Illuminate\Support\Manager.
+ *
+ * Drivers are referenced by short string names (e.g. 'frankfurter',
+ * 'fixer'). The trait dispatches each name to a `create{Studly}Driver`
+ * factory method on the manager, falling back to user-extended
+ * creators registered via {@see extend()}. Resolved instances are
+ * cached so the chain reuses the same instance across calls.
+ */
 trait ResolvesDrivers
 {
     /**
-     * Configure the manager from the application config.
+     * The cache of resolved driver instances, keyed by name.
      *
-     * @throws DriverDoesNotExistException
+     * @var array<string, Driver>
      */
-    public function setDefaultDriver(): static
-    {
-        $this->driver = $this->resolveDriver(config('rates.driver'));
+    protected array $resolvedDrivers = [];
 
-        $this->fallbacks = array_map(
-            $this->resolveDriver(...),
-            config('rates.fallbacks', []),
-        );
+    /**
+     * Custom driver creators registered via extend().
+     *
+     * @var array<string, Closure>
+     */
+    protected array $customCreators = [];
+
+    /**
+     * Register a custom driver creator.
+     *
+     * The closure receives the manager and returns a Driver instance.
+     * Custom creators take priority over built-in factory methods of
+     * the same name.
+     */
+    public function extend(string $name, Closure $callback): static
+    {
+        $this->customCreators[$name] = $callback;
+
+        unset($this->resolvedDrivers[$name]);
 
         return $this;
     }
 
     /**
-     * Get every loaded driver, primary first.
+     * Resolve a driver by name (or fetch the configured default).
      *
-     * @return Driver[]
+     * @throws DriverDoesNotExistException
      */
-    public function drivers(): array
+    public function driver(?string $name = null): Driver
     {
-        return [$this->driver, ...$this->fallbacks];
+        $name ??= config('rates.driver');
+
+        return $this->resolvedDrivers[$name] ??= $this->createDriver($name);
     }
 
     /**
@@ -85,16 +121,76 @@ trait ResolvesDrivers
     }
 
     /**
-     * Resolve a driver class name to an instance.
+     * Instantiate a driver by name.
+     *
+     * Custom creators registered via extend() take priority. After
+     * that, a `create{Studly}Driver` method on the manager is used
+     * if present. Otherwise an exception is thrown.
      *
      * @throws DriverDoesNotExistException
      */
-    protected function resolveDriver(string $driver): Driver
+    protected function createDriver(string $name): Driver
     {
-        if (! class_exists($driver)) {
-            throw DriverDoesNotExistException::forDriver($driver);
+        if (isset($this->customCreators[$name])) {
+            return $this->customCreators[$name]($this);
         }
 
-        return app($driver);
+        $method = 'create'.Str::studly($name).'Driver';
+
+        if (method_exists($this, $method)) {
+            return $this->{$method}();
+        }
+
+        throw DriverDoesNotExistException::forDriver($name);
+    }
+
+    protected function createFrankfurterDriver(): Driver
+    {
+        return new Frankfurter;
+    }
+
+    protected function createFixerDriver(): Driver
+    {
+        return new Fixer;
+    }
+
+    protected function createCurrencylayerDriver(): Driver
+    {
+        return new CurrencyLayer;
+    }
+
+    protected function createExchangeRateApiDriver(): Driver
+    {
+        return new ExchangeRateApi;
+    }
+
+    protected function createExchangerateHostDriver(): Driver
+    {
+        return new ExchangeRateHost;
+    }
+
+    protected function createOpenexchangeratesDriver(): Driver
+    {
+        return new OpenExchangeRates;
+    }
+
+    protected function createFawazahmedDriver(): Driver
+    {
+        return new FawazAhmed;
+    }
+
+    protected function createApilayerCurrencyDataDriver(): Driver
+    {
+        return new ApilayerCurrencyData;
+    }
+
+    protected function createEcbDriver(): Driver
+    {
+        return new EuropeanCentralBank;
+    }
+
+    protected function createConfigDriver(): Driver
+    {
+        return new Config;
     }
 }

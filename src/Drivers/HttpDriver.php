@@ -31,8 +31,11 @@ abstract class HttpDriver extends Driver
 
     /**
      * Fetch and process the rate data for the given base currency.
+     *
+     * Sealed: HTTP drivers compose the request URL via {@see url()} and
+     * may post-process the parsed body via {@see hydrate()}.
      */
-    final public function process(string $base): ?Fluent
+    final protected function process(string $base): ?Fluent
     {
         return rescue(function () use ($base) {
             $response = $this->http()->acceptJson()->get($this->url($base));

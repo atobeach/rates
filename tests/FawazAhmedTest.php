@@ -7,25 +7,21 @@ namespace AtoBeach\Rates\Tests;
 use AtoBeach\Rates\Drivers\FawazAhmed;
 use AtoBeach\Rates\Facades\Rates;
 use AtoBeach\Rates\Rate;
-use Illuminate\Support\Fluent;
-use Mockery as m;
+use Illuminate\Support\Facades\Http;
 
 it('it can process fluent response', function (): void {
-    $driver = m::mock(FawazAhmed::class)->makePartial();
+    Http::fake([
+        'cdn.jsdelivr.net/*' => Http::response([
+            'date' => '2024-01-02',
+            'usd' => [
+                'eur' => 0.9123,
+                'gbp' => 0.7845,
+            ],
+        ]),
+    ]);
 
-    $attributes = [
-        'date' => '2024-01-02',
-        'usd' => [
-            'eur' => 0.9123,
-            'gbp' => 0.7845,
-        ],
-    ];
-
-    $driver
-        ->shouldAllowMockingProtectedMethods()
-        ->shouldReceive('process')->once()->andReturn(new Fluent($attributes));
-
-    Rates::setDriver($driver);
+    Rates::setDriver(new FawazAhmed);
+    Rates::setFallbacks([]);
 
     $rate = Rates::get();
 
@@ -33,7 +29,7 @@ it('it can process fluent response', function (): void {
 
     expect($rate->toArray())->toEqual([
         'base' => 'USD',
-        'driver' => $driver::class,
+        'driver' => FawazAhmed::class,
         'provider' => 'fawazahmed',
         'source' => 'Fawaz Ahmed Currency API',
         'date' => '2024-01-02',
@@ -46,8 +42,6 @@ it('it can process fluent response', function (): void {
 });
 
 it('it builds urls with lowercase base', function (): void {
-    $driver = m::mock(FawazAhmed::class);
-    $driver->makePartial();
-
-    expect($driver->url('USD'))->toEqual('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json');
+    expect((new FawazAhmed)->url('USD'))
+        ->toEqual('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json');
 });

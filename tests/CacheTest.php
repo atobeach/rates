@@ -4,14 +4,38 @@ declare(strict_types=1);
 
 namespace AtoBeach\Rates\Tests;
 
+use AtoBeach\Rates\Drivers\Driver;
 use AtoBeach\Rates\Drivers\EuropeanCentralBank;
 use AtoBeach\Rates\Facades\Rates;
 use AtoBeach\Rates\Rate;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Fluent;
 use Mockery as m;
+
+/**
+ * Build a fake Driver that returns a fresh Rate on every get() call.
+ *
+ * The Rate's $driver field is set to the mock's class so the manager's
+ * findDriverByClass() match succeeds when applying freshUntil hints.
+ */
+function fakeRateDriver(array $rates = ['EUR' => 1.0, 'USD' => 1.0961]): Driver
+{
+    $driver = m::mock(Driver::class);
+
+    $driver->shouldReceive('freshUntil')->andReturn(null)->byDefault();
+
+    $driver->shouldReceive('get')->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
+        'provider' => 'ecb',
+        'source' => 'European Central Bank',
+        'date' => '2024-01-02',
+        'rates' => $rates,
+    ]))->byDefault();
+
+    return $driver;
+}
 
 it('returns a fresh rate from cache on subsequent calls', function (): void {
     config([
@@ -19,14 +43,12 @@ it('returns a fresh rate from cache on subsequent calls', function (): void {
         'rates.cache.store' => 'array',
     ]);
 
-    $driver = m::mock(EuropeanCentralBank::class);
-    $driver
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods()
-        ->shouldReceive('process')->once()->andReturn(new Fluent([
-            'date' => '2024-01-02',
-            'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
-        ]));
+    $driver = fakeRateDriver();
+    $driver->shouldReceive('get')->once()->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
+        'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
+    ]));
 
     Rates::setDriver($driver);
 
@@ -50,14 +72,12 @@ it('uses separate cache keys per base currency', function (): void {
         'rates.cache.store' => 'array',
     ]);
 
-    $driver = m::mock(EuropeanCentralBank::class);
-    $driver
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods()
-        ->shouldReceive('process')->twice()->andReturn(new Fluent([
-            'date' => '2024-01-02',
-            'rates' => ['EUR' => 1.0, 'USD' => 1.0961, 'GBP' => 0.8599],
-        ]));
+    $driver = fakeRateDriver();
+    $driver->shouldReceive('get')->twice()->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
+        'rates' => ['EUR' => 1.0, 'USD' => 1.0961, 'GBP' => 0.8599],
+    ]));
 
     Rates::setDriver($driver);
 
@@ -70,18 +90,16 @@ it('returns stale rate when cache entry is past fresh window', function (): void
     config([
         'rates.cache.enabled' => true,
         'rates.cache.store' => 'array',
-        'rates.cache.ttl' => 1, // 1 second fresh window
+        'rates.cache.ttl' => 1,
         'rates.cache.stale_ttl' => 3600,
     ]);
 
-    $driver = m::mock(EuropeanCentralBank::class);
-    $driver
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods()
-        ->shouldReceive('process')->once()->andReturn(new Fluent([
-            'date' => '2024-01-02',
-            'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
-        ]));
+    $driver = fakeRateDriver();
+    $driver->shouldReceive('get')->once()->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
+        'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
+    ]));
 
     Rates::setDriver($driver);
 
@@ -104,14 +122,12 @@ it('returns stale rate when cache entry is past fresh window', function (): void
 it('does not cache when caching is disabled', function (): void {
     config(['rates.cache.enabled' => false]);
 
-    $driver = m::mock(EuropeanCentralBank::class);
-    $driver
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods()
-        ->shouldReceive('process')->twice()->andReturn(new Fluent([
-            'date' => '2024-01-02',
-            'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
-        ]));
+    $driver = fakeRateDriver();
+    $driver->shouldReceive('get')->twice()->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
+        'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
+    ]));
 
     Rates::setDriver($driver);
 
@@ -127,15 +143,12 @@ it('daily strategy aligns freshUntil to midnight UTC', function (): void {
         'rates.cache.ttl' => 'daily',
     ]);
 
-    $driver = m::mock(EuropeanCentralBank::class);
-    $driver
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods()
-        ->shouldReceive('process')->once()->andReturn(new Fluent([
-            'date' => '2024-01-02',
-            'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
-        ]))
-        ->shouldReceive('freshUntil')->andReturn(null);
+    $driver = fakeRateDriver();
+    $driver->shouldReceive('get')->once()->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
+        'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
+    ]));
 
     Rates::setDriver($driver);
 
@@ -155,15 +168,12 @@ it('hourly strategy aligns freshUntil to the next hour boundary', function (): v
         'rates.cache.ttl' => 'hourly',
     ]);
 
-    $driver = m::mock(EuropeanCentralBank::class);
-    $driver
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods()
-        ->shouldReceive('process')->once()->andReturn(new Fluent([
-            'date' => '2024-01-02',
-            'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
-        ]))
-        ->shouldReceive('freshUntil')->andReturn(null);
+    $driver = fakeRateDriver();
+    $driver->shouldReceive('get')->once()->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
+        'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
+    ]));
 
     Rates::setDriver($driver);
 
@@ -184,15 +194,12 @@ it('integer ttl uses a rolling window', function (): void {
         'rates.cache.ttl' => 1800,
     ]);
 
-    $driver = m::mock(EuropeanCentralBank::class);
-    $driver
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods()
-        ->shouldReceive('process')->once()->andReturn(new Fluent([
-            'date' => '2024-01-02',
-            'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
-        ]))
-        ->shouldReceive('freshUntil')->andReturn(null);
+    $driver = fakeRateDriver();
+    $driver->shouldReceive('get')->once()->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
+        'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
+    ]));
 
     Rates::setDriver($driver);
 
@@ -269,14 +276,12 @@ it('flushes a single cached base', function (): void {
         'rates.cache.store' => 'array',
     ]);
 
-    $driver = m::mock(EuropeanCentralBank::class);
-    $driver
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods()
-        ->shouldReceive('process')->twice()->andReturn(new Fluent([
-            'date' => '2024-01-02',
-            'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
-        ]));
+    $driver = fakeRateDriver();
+    $driver->shouldReceive('get')->twice()->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
+        'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
+    ]));
 
     Rates::setDriver($driver);
     Rates::setFallbacks([]);
@@ -292,14 +297,12 @@ it('flushes every cached base', function (): void {
         'rates.cache.store' => 'array',
     ]);
 
-    $driver = m::mock(EuropeanCentralBank::class);
-    $driver
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods()
-        ->shouldReceive('process')->times(4)->andReturn(new Fluent([
-            'date' => '2024-01-02',
-            'rates' => ['EUR' => 1.0, 'USD' => 1.0961, 'GBP' => 0.8599],
-        ]));
+    $driver = fakeRateDriver();
+    $driver->shouldReceive('get')->times(4)->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
+        'rates' => ['EUR' => 1.0, 'USD' => 1.0961, 'GBP' => 0.8599],
+    ]));
 
     Rates::setDriver($driver);
     Rates::setFallbacks([]);
@@ -330,12 +333,10 @@ it('returns null on cache miss when cache_only is enabled', function (): void {
         'rates.cache.cache_only' => true,
     ]);
 
-    $driver = m::mock(EuropeanCentralBank::class)
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods();
-
+    $driver = m::mock(Driver::class);
     // Driver should never be called — cache_only blocks live fetches.
-    $driver->shouldReceive('process')->never();
+    $driver->shouldReceive('get')->never();
+    $driver->shouldReceive('freshUntil')->andReturn(null);
 
     Rates::setDriver($driver);
     Rates::setFallbacks([]);
@@ -351,12 +352,10 @@ it('serves stale cached values without scheduling a refresh in cache_only mode',
         'rates.cache.stale_ttl' => 3600,
     ]);
 
-    $driver = m::mock(EuropeanCentralBank::class)
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods();
-
-    $driver->shouldReceive('process')->once()->andReturn(new Fluent([
-        'date' => '2024-01-02',
+    $driver = fakeRateDriver();
+    $driver->shouldReceive('get')->once()->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
         'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
     ]));
 
@@ -386,12 +385,10 @@ it('refresh still fetches live in cache_only mode', function (): void {
         'rates.cache.cache_only' => true,
     ]);
 
-    $driver = m::mock(EuropeanCentralBank::class)
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods();
-
-    $driver->shouldReceive('process')->once()->andReturn(new Fluent([
-        'date' => '2024-01-02',
+    $driver = fakeRateDriver();
+    $driver->shouldReceive('get')->once()->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
         'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
     ]));
 
@@ -412,14 +409,12 @@ it('refresh forces a fresh fetch and updates the cache', function (): void {
         'rates.cache.store' => 'array',
     ]);
 
-    $driver = m::mock(EuropeanCentralBank::class);
-    $driver
-        ->makePartial()
-        ->shouldAllowMockingProtectedMethods()
-        ->shouldReceive('process')->twice()->andReturn(new Fluent([
-            'date' => '2024-01-02',
-            'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
-        ]));
+    $driver = fakeRateDriver();
+    $driver->shouldReceive('get')->twice()->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
+        'rates' => ['EUR' => 1.0, 'USD' => 1.0961],
+    ]));
 
     Rates::setDriver($driver);
     Rates::setFallbacks([]);
