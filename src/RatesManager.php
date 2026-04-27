@@ -7,8 +7,10 @@ namespace AtoBeach\Rates;
 use AtoBeach\Rates\Concerns\InteractsWithCache;
 use AtoBeach\Rates\Concerns\ResolvesDrivers;
 use AtoBeach\Rates\Contracts\Driver;
+use AtoBeach\Rates\Events\RateResolved;
 use AtoBeach\Rates\Exceptions\DriverDoesNotExistException;
 use AtoBeach\Rates\Exceptions\RatesUnavailableException;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Traits\Macroable;
 
 class RatesManager
@@ -93,7 +95,13 @@ class RatesManager
         $base = $this->resolveBase($base);
 
         if (! $this->cacheEnabled()) {
-            return $this->resolve($base);
+            $rate = $this->resolve($base);
+
+            if ($rate instanceof Rate) {
+                Event::dispatch(new RateResolved($rate));
+            }
+
+            return $rate;
         }
 
         $key = $this->cacheKey($base);
@@ -127,6 +135,7 @@ class RatesManager
         $rate = $this->resolve($base);
 
         if ($rate instanceof Rate) {
+            Event::dispatch(new RateResolved($rate));
             $this->cacheRate($store, $key, $rate);
         }
 

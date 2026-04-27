@@ -16,6 +16,7 @@ use AtoBeach\Rates\Drivers\FawazAhmed;
 use AtoBeach\Rates\Drivers\Fixer;
 use AtoBeach\Rates\Drivers\Frankfurter;
 use AtoBeach\Rates\Drivers\OpenExchangeRates;
+use AtoBeach\Rates\Drivers\Snapshot;
 use AtoBeach\Rates\Exceptions\DriverDoesNotExistException;
 use AtoBeach\Rates\Rate;
 use Closure;
@@ -192,5 +193,10 @@ trait ResolvesDrivers
     protected function createConfigDriver(): Driver
     {
         return new Config;
+    }
+
+    protected function createSnapshotDriver(): Driver
+    {
+        return app(Snapshot::class);
     }
 }

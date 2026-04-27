@@ -6,6 +6,9 @@ namespace AtoBeach\Rates;
 
 use AtoBeach\Rates\Commands\Refresh;
 use AtoBeach\Rates\Commands\Update;
+use AtoBeach\Rates\Events\RateResolved;
+use AtoBeach\Rates\Listeners\WriteSnapshot;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class RatesServiceProvider extends ServiceProvider
@@ -25,6 +28,8 @@ class RatesServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(RateResolved::class, WriteSnapshot::class);
+
         if ($this->app->runningInConsole()) {
             $this->publishes([
                 __DIR__.'/../config/rates.php' => config_path('rates.php'),

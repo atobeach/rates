@@ -203,6 +203,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Snapshot Driver
+    |--------------------------------------------------------------------------
+    |
+    | The Snapshot driver writes the latest successful rate per base
+    | currency to a JSON file on disk, then serves it back when used as
+    | a fallback. Acts as a "last good rate" backstop for outages where
+    | both the cache and upstream APIs are unreachable.
+    |
+    | Enable to opt into snapshotting; the driver name is "snapshot".
+    |
+    */
+
+    'snapshot' => [
+        'enabled' => (bool) env('RATES_SNAPSHOT_ENABLED', false),
+        'path' => storage_path('rates'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Config Driver
     |--------------------------------------------------------------------------
     |

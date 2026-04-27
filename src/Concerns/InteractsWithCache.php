@@ -6,12 +6,14 @@ namespace AtoBeach\Rates\Concerns;
 
 use AtoBeach\Rates\Contracts\Driver;
 use AtoBeach\Rates\Currency;
+use AtoBeach\Rates\Events\RateResolved;
 use AtoBeach\Rates\Jobs\RefreshRatesJob;
 use AtoBeach\Rates\Rate;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 
 trait InteractsWithCache
 {
@@ -27,8 +29,12 @@ trait InteractsWithCache
 
         $rate = $this->resolve($base);
 
-        if ($rate instanceof Rate && $this->cacheEnabled()) {
-            $this->cacheRate($this->cacheStore(), $this->cacheKey($base), $rate);
+        if ($rate instanceof Rate) {
+            Event::dispatch(new RateResolved($rate));
+
+            if ($this->cacheEnabled()) {
+                $this->cacheRate($this->cacheStore(), $this->cacheKey($base), $rate);
+            }
         }
 
         return $rate;
@@ -134,6 +140,7 @@ trait InteractsWithCache
             $rate = $this->resolve($base);
 
             if ($rate instanceof Rate) {
+                Event::dispatch(new RateResolved($rate));
                 $this->cacheRate($store, $key, $rate);
             }
         });
