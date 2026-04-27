@@ -13,30 +13,6 @@ use DateTimeZone;
 use Illuminate\Support\Facades\Cache;
 use Mockery as m;
 
-/**
- * Build a fake Driver that returns a fresh Rate on every get() call.
- *
- * The Rate's $driver field is set to the mock's class so the manager's
- * findDriverByClass() match succeeds when applying freshUntil hints.
- */
-function fakeRateDriver(array $rates = ['EUR' => 1.0, 'USD' => 1.0961]): Driver
-{
-    $driver = m::mock(Driver::class);
-
-    $driver->shouldReceive('freshUntil')->andReturn(null)->byDefault();
-
-    $driver->shouldReceive('get')->andReturnUsing(fn (string $base): Rate => Rate::make([
-        'base' => $base,
-        'driver' => $driver::class,
-        'provider' => 'ecb',
-        'source' => 'European Central Bank',
-        'date' => '2024-01-02',
-        'rates' => $rates,
-    ]))->byDefault();
-
-    return $driver;
-}
-
 it('returns a fresh rate from cache on subsequent calls', function (): void {
     config([
         'rates.cache.enabled' => true,
