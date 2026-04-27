@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AtoBeach\Rates;
 
 use AtoBeach\Rates\Commands\Refresh;
+use AtoBeach\Rates\Commands\Status;
 use AtoBeach\Rates\Commands\Update;
 use AtoBeach\Rates\Events\RateResolved;
 use AtoBeach\Rates\Listeners\WriteSnapshot;
@@ -35,7 +36,7 @@ class RatesServiceProvider extends ServiceProvider
                 __DIR__.'/../config/rates.php' => config_path('rates.php'),
             ]);
 
-            $this->commands(Refresh::class, Update::class);
+            $this->commands(Refresh::class, Update::class, Status::class);
         }
     }
 }
