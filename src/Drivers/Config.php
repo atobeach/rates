@@ -7,7 +7,7 @@ namespace AtoBeach\Rates\Drivers;
 use AtoBeach\Rates\Rate;
 use Illuminate\Support\Fluent;
 
-class Config extends Driver
+final class Config extends Driver
 {
     protected const PROVIDER = 'config';
 

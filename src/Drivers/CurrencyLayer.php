@@ -8,7 +8,7 @@ use AtoBeach\Rates\Rate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Fluent;
 
-class CurrencyLayer extends HttpDriver
+final class CurrencyLayer extends HttpDriver
 {
     protected const PROVIDER = 'currencylayer';
 

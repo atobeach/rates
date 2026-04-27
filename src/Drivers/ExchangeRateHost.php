@@ -8,7 +8,7 @@ use AtoBeach\Rates\Rate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Fluent;
 
-class ExchangeRateHost extends HttpDriver
+final class ExchangeRateHost extends HttpDriver
 {
     protected const PROVIDER = 'exchangerate.host';
 

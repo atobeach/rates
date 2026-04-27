@@ -7,7 +7,7 @@ namespace AtoBeach\Rates\Drivers;
 use AtoBeach\Rates\Rate;
 use Illuminate\Support\Fluent;
 
-class ExchangeRateApi extends HttpDriver
+final class ExchangeRateApi extends HttpDriver
 {
     protected const PROVIDER = 'exchangerate-api';
 

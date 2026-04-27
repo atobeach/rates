@@ -8,7 +8,7 @@ use AtoBeach\Rates\Rate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Fluent;
 
-class OpenExchangeRates extends HttpDriver
+final class OpenExchangeRates extends HttpDriver
 {
     protected const PROVIDER = 'openexchangerates';
 

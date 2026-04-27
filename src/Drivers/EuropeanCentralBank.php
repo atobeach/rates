@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use SimpleXMLElement;
 
-class EuropeanCentralBank extends Driver implements Updatable
+final class EuropeanCentralBank extends Driver implements Updatable
 {
     protected const PROVIDER = 'ecb';
 

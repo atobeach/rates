@@ -32,7 +32,7 @@ abstract class Driver
      * Returns null when the freshness window is unknown — the config
      * default TTL will be used instead.
      */
-    public function freshUntil(): ?int
+    final public function freshUntil(): ?int
     {
         return null;
     }
@@ -43,7 +43,7 @@ abstract class Driver
      * Returns null when this driver cannot produce a rate (so the
      * manager can fall through to the next driver in the chain).
      */
-    public function get(string $base): ?Rate
+    final public function get(string $base): ?Rate
     {
         $rate = $this->makeRate();
         $rate->base = $base;
