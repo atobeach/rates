@@ -32,7 +32,7 @@ abstract class HttpDriver extends Driver
     /**
      * Fetch and process the rate data for the given base currency.
      */
-    final public function process(string $base): ?Fluent
+    public function process(string $base): ?Fluent
     {
         return rescue(function () use ($base) {
             $response = $this->http()->acceptJson()->get($this->url($base));

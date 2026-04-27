@@ -6,7 +6,7 @@ namespace AtoBeach\Rates\Exceptions;
 
 use Exception;
 
-final class RatesException extends Exception
+abstract class RatesException extends Exception
 {
     //
 }

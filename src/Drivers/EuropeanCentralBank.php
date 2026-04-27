@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use SimpleXMLElement;
 
-final class EuropeanCentralBank extends Driver implements Updatable
+class EuropeanCentralBank extends Driver implements Updatable
 {
     protected const PROVIDER = 'ecb';
 
@@ -52,10 +52,9 @@ final class EuropeanCentralBank extends Driver implements Updatable
      */
     public function update(Command $command): void
     {
-        @mkdir(
-            $root = Str::of($this->getDatabasePath())->dirname(),
-            recursive: true
-        );
+        $root = (string) Str::of($this->getDatabasePath())->dirname();
+
+        @mkdir($root, recursive: true);
 
         $storage = Storage::build([
             'driver' => 'local',
@@ -63,7 +62,7 @@ final class EuropeanCentralBank extends Driver implements Updatable
         ]);
 
         $path = $storage->path(
-            Str::of($this->getDatabasePath())->basename()
+            (string) Str::of($this->getDatabasePath())->basename()
         );
 
         $response = Http::withOptions(['sink' => $path])->get(
