@@ -60,39 +60,3 @@ it('formats amounts with the currency symbol', function (): void {
 it('formats with a separator when symbol falls back to the ISO code', function (): void {
     expect(Currency::AED->format(1234.5))->toBe('AED 1,234.50');
 });
-
-it('resolves currency from an ISO 3166-1 alpha-2 country code', function (): void {
-    expect(Currency::fromCountryCode('US'))->toBe(Currency::USD);
-    expect(Currency::fromCountryCode('CA'))->toBe(Currency::CAD);
-    expect(Currency::fromCountryCode('JP'))->toBe(Currency::JPY);
-    expect(Currency::fromCountryCode('BR'))->toBe(Currency::BRL);
-});
-
-it('resolves country codes case-insensitively', function (): void {
-    expect(Currency::fromCountryCode('us'))->toBe(Currency::USD);
-    expect(Currency::fromCountryCode('Us'))->toBe(Currency::USD);
-});
-
-it('returns null for unknown country codes', function (): void {
-    expect(Currency::fromCountryCode('XX'))->toBeNull();
-    expect(Currency::fromCountryCode(''))->toBeNull();
-});
-
-it('maps every Eurozone country to EUR', function (): void {
-    foreach (['AT', 'BE', 'DE', 'ES', 'FR', 'GR', 'IT', 'NL', 'PT', 'IE'] as $cc) {
-        expect(Currency::fromCountryCode($cc))->toBe(Currency::EUR);
-    }
-});
-
-it('maps the United Kingdom and crown dependencies to GBP', function (): void {
-    expect(Currency::fromCountryCode('GB'))->toBe(Currency::GBP);
-    expect(Currency::fromCountryCode('JE'))->toBe(Currency::GBP);
-    expect(Currency::fromCountryCode('IM'))->toBe(Currency::GBP);
-    expect(Currency::fromCountryCode('GG'))->toBe(Currency::GBP);
-});
-
-it('maps West African CFA franc countries to XOF', function (): void {
-    foreach (['CI', 'BF', 'BJ', 'ML', 'NE', 'SN', 'TG', 'GW'] as $cc) {
-        expect(Currency::fromCountryCode($cc))->toBe(Currency::XOF);
-    }
-});

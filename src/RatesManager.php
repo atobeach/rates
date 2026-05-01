@@ -7,10 +7,8 @@ namespace AtoBeach\Rates;
 use AtoBeach\Rates\Concerns\InteractsWithCache;
 use AtoBeach\Rates\Concerns\ResolvesDrivers;
 use AtoBeach\Rates\Contracts\Driver;
-use AtoBeach\Rates\Events\RateResolved;
 use AtoBeach\Rates\Exceptions\DriverDoesNotExistException;
 use AtoBeach\Rates\Exceptions\RatesUnavailableException;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Traits\Macroable;
 
 class RatesManager
@@ -30,16 +28,6 @@ class RatesManager
      * @var Driver[]|null
      */
     protected ?array $fallbacksOverride = null;
-
-    /**
-     * Map of base currency to the FQCN of the driver that last produced it.
-     *
-     * Populated by resolve() on each successful walk through the chain,
-     * so callers can introspect whether the primary or a fallback won.
-     *
-     * @var array<string, class-string<Driver>>
-     */
-    protected array $lastDriverByBase = [];
 
     /**
      * Override the primary driver with an explicit instance.
@@ -77,23 +65,6 @@ class RatesManager
     }
 
     /**
-     * Get the FQCN of the driver that last produced a rate for the given base.
-     *
-     * Returns null when no rate has been resolved for that base in the
-     * current process. The Rate::$driver field carries the same value
-     * but is per-rate state; this map persists across calls so tests
-     * can assert which driver the chain landed on.
-     *
-     * @return class-string<Driver>|null
-     */
-    public function lastDriverFor(Currency|string $base): ?string
-    {
-        $base = $base instanceof Currency ? $base->value : $base;
-
-        return $this->lastDriverByBase[$base] ?? null;
-    }
-
-    /**
      * Get every loaded driver, primary first.
      *
      * @return Driver[]
@@ -122,13 +93,7 @@ class RatesManager
         $base = $this->resolveBase($base);
 
         if (! $this->cacheEnabled()) {
-            $rate = $this->resolve($base);
-
-            if ($rate instanceof Rate) {
-                Event::dispatch(new RateResolved($rate));
-            }
-
-            return $rate;
+            return $this->resolve($base);
         }
 
         $key = $this->cacheKey($base);
@@ -162,7 +127,6 @@ class RatesManager
         $rate = $this->resolve($base);
 
         if ($rate instanceof Rate) {
-            Event::dispatch(new RateResolved($rate));
             $this->cacheRate($store, $key, $rate);
         }
 

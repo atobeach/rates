@@ -16,7 +16,6 @@ use AtoBeach\Rates\Drivers\FawazAhmed;
 use AtoBeach\Rates\Drivers\Fixer;
 use AtoBeach\Rates\Drivers\Frankfurter;
 use AtoBeach\Rates\Drivers\OpenExchangeRates;
-use AtoBeach\Rates\Drivers\Snapshot;
 use AtoBeach\Rates\Exceptions\DriverDoesNotExistException;
 use AtoBeach\Rates\Rate;
 use Closure;
@@ -77,16 +76,11 @@ trait ResolvesDrivers
 
     /**
      * Walk the driver chain and return the first rate produced.
-     *
-     * Records the winning driver on the manager so callers can later
-     * ask which driver produced the rate for a given base.
      */
     protected function resolve(string $base): ?Rate
     {
         foreach ($this->drivers() as $driver) {
             if ($rate = $driver->get($base)) {
-                $this->lastDriverByBase[$base] = $driver::class;
-
                 return $rate;
             }
         }
@@ -198,10 +192,5 @@ trait ResolvesDrivers
     protected function createConfigDriver(): Driver
     {
         return new Config;
-    }
-
-    protected function createSnapshotDriver(): Driver
-    {
-        return app(Snapshot::class);
     }
 }

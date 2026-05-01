@@ -83,14 +83,30 @@ class Conversion
     public function to(Currency|string $currency, ?int $precision = null): string
     {
         $rate = $this->resolveRate();
+        $source = $this->resolveSource();
 
         $target = $currency instanceof Currency ? $currency->value : Str::upper($currency);
 
-        if (! isset($rate->rates[$target])) {
+        if ($source === $target) {
+            return self::bcround($this->amount, $precision ?? $this->resolvePrecision($currency));
+        }
+
+        $rates = [
+            $rate->base => 1.0,
+            ...$rate->rates,
+        ];
+
+        if (! isset($rates[$target])) {
             throw ConversionException::missingRate($target, $rate->base);
         }
 
-        $exchangeRate = (string) $rate->rates[$target];
+        if (! isset($rates[$source])) {
+            throw ConversionException::missingRate($source, $rate->base);
+        }
+
+        $exchangeRate = $source === $rate->base
+            ? (string) $rates[$target]
+            : bcdiv((string) $rates[$target], (string) $rates[$source], self::SCALE);
 
         $result = bcmul($this->amount, $exchangeRate, self::SCALE);
 
@@ -132,7 +148,7 @@ class Conversion
             throw ConversionException::missingSource();
         }
 
-        $base = $this->from instanceof Currency ? $this->from->value : $this->from;
+        $base = $this->conversionBase() ?? $this->resolveSource();
 
         $rate = app(RatesManager::class)->get($base);
 
@@ -141,6 +157,28 @@ class Conversion
         }
 
         return $this->rate = $rate;
+    }
+
+    /**
+     * Resolve the source currency code for this conversion.
+     */
+    private function resolveSource(): string
+    {
+        if ($this->from === null) {
+            throw ConversionException::missingSource();
+        }
+
+        return $this->from instanceof Currency ? $this->from->value : Str::upper($this->from);
+    }
+
+    /**
+     * Get the configured canonical conversion base, if one is set.
+     */
+    private function conversionBase(): ?string
+    {
+        $base = config('rates.conversion.base');
+
+        return is_string($base) && $base !== '' ? Str::upper($base) : null;
     }
 
     /**

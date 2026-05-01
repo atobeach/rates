@@ -157,6 +157,20 @@ it('handles the fake convert shortcut', function (): void {
     expect($result)->toBe('92.00');
 });
 
+it('handles the fake convert shortcut with a configured conversion base', function (): void {
+    config(['rates.conversion.base' => 'GBP']);
+
+    $fake = Rates::fake([
+        'GBP' => Rate::make(['rates' => ['USD' => 1.25, 'EUR' => 1.15]]),
+    ]);
+
+    $result = Rates::convert(amount: 25, from: 'USD', to: 'EUR');
+
+    expect($result)->toBe('23.00');
+    $fake->assertGot('GBP');
+    $fake->assertNotGot('USD');
+});
+
 it('caches the resolved rate across multiple to() calls', function (): void {
     Rates::fake([
         'EUR' => Rate::make(['rates' => ['GBP' => 0.8612, 'USD' => 1.0961, 'JPY' => 161.52]]),
@@ -168,6 +182,33 @@ it('caches the resolved rate across multiple to() calls', function (): void {
     expect($conversion->to(Currency::GBP))->toBe('8.61');
     expect($conversion->to(Currency::USD))->toBe('10.96');
     expect($conversion->to(Currency::JPY))->toBe('1615');
+});
+
+it('converts between non-base currencies through the configured conversion base', function (): void {
+    config(['rates.conversion.base' => 'GBP']);
+
+    Rates::setDriver(fakeRateDriver(['USD' => 1.25, 'EUR' => 1.15]));
+    Rates::setFallbacks([]);
+
+    expect(Rates::convert(25, 'USD', 'EUR'))->toBe('23.00');
+});
+
+it('converts from the configured conversion base to a target currency', function (): void {
+    config(['rates.conversion.base' => 'GBP']);
+
+    Rates::setDriver(fakeRateDriver(['USD' => 1.25, 'EUR' => 1.15]));
+    Rates::setFallbacks([]);
+
+    expect(Rates::convert(10, 'GBP', 'USD'))->toBe('12.50');
+});
+
+it('converts from a source currency back to the configured conversion base', function (): void {
+    config(['rates.conversion.base' => 'GBP']);
+
+    Rates::setDriver(fakeRateDriver(['USD' => 1.25, 'EUR' => 1.15]));
+    Rates::setFallbacks([]);
+
+    expect(Rates::convert(25, 'USD', 'GBP'))->toBe('20.00');
 });
 
 it('accepts Currency enum on Rates::get()', function (): void {

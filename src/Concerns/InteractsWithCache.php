@@ -6,14 +6,11 @@ namespace AtoBeach\Rates\Concerns;
 
 use AtoBeach\Rates\Contracts\Driver;
 use AtoBeach\Rates\Currency;
-use AtoBeach\Rates\Events\RateResolved;
-use AtoBeach\Rates\Jobs\RefreshRatesJob;
 use AtoBeach\Rates\Rate;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Event;
 
 trait InteractsWithCache
 {
@@ -29,12 +26,8 @@ trait InteractsWithCache
 
         $rate = $this->resolve($base);
 
-        if ($rate instanceof Rate) {
-            Event::dispatch(new RateResolved($rate));
-
-            if ($this->cacheEnabled()) {
-                $this->cacheRate($this->cacheStore(), $this->cacheKey($base), $rate);
-            }
+        if ($rate instanceof Rate && $this->cacheEnabled()) {
+            $this->cacheRate($this->cacheStore(), $this->cacheKey($base), $rate);
         }
 
         return $rate;
@@ -121,26 +114,19 @@ trait InteractsWithCache
     /**
      * Defer a cache refresh to after the HTTP response is sent.
      *
-     * The "terminating" strategy registers a callback that fires after
-     * the response is sent to the client, so the user never waits for
-     * the refresh. In long-running processes (Octane, queue workers,
-     * Reverb) those callbacks may only fire at process shutdown, so
-     * the "queue" strategy dispatches a job instead.
+     * The terminating callback fires after the response is sent to
+     * the client, so the user never waits for the refresh. In
+     * long-running processes (queue workers, daemons) the callback
+     * may not fire until the process shuts down. In those contexts
+     * the stale value is returned and the refresh happens on the
+     * next call after the cache entry fully expires (stale_ttl).
      */
     protected function deferRefresh(CacheRepository $store, string $key, string $base): void
     {
-        if ((string) config('rates.cache.refresh_via', 'terminating') === 'queue') {
-            RefreshRatesJob::dispatch($base)
-                ->onQueue(config('rates.cache.refresh_queue'));
-
-            return;
-        }
-
         app()->terminating(function () use ($store, $key, $base) {
             $rate = $this->resolve($base);
 
             if ($rate instanceof Rate) {
-                Event::dispatch(new RateResolved($rate));
                 $this->cacheRate($store, $key, $rate);
             }
         });

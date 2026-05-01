@@ -85,6 +85,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Conversion
+    |--------------------------------------------------------------------------
+    |
+    | By default, conversions fetch rates for the source currency. Set a
+    | canonical base currency here to fetch one rate table and derive cross
+    | rates from it instead. Useful when you warm a single base, such as GBP,
+    | and need to convert between many display currencies.
+    |
+    */
+
+    'conversion' => [
+        'base' => env('RATES_CONVERSION_BASE'), // null = fetch from the source currency
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Cache
     |--------------------------------------------------------------------------
     |
@@ -132,15 +148,6 @@ return [
          */
         'cache_only' => (bool) env('RATES_CACHE_ONLY', false),
 
-        /*
-         * How background refreshes are dispatched when a stale cache entry
-         * is served. Use "queue" in long-running runtimes (Octane, queue
-         * workers, Reverb) so refreshes happen on the queue rather than at
-         * process shutdown. The "queue" option requires a configured queue
-         * worker.
-         */
-        'refresh_via' => env('RATES_REFRESH_VIA', 'terminating'), // 'terminating' | 'queue'
-        'refresh_queue' => env('RATES_REFRESH_QUEUE'), // null = default queue
     ],
 
     /*
@@ -199,25 +206,6 @@ return [
 
     'apilayer_currency_data' => [
         'key' => env('APILAYER_KEY'),
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Snapshot Driver
-    |--------------------------------------------------------------------------
-    |
-    | The Snapshot driver writes the latest successful rate per base
-    | currency to a JSON file on disk, then serves it back when used as
-    | a fallback. Acts as a "last good rate" backstop for outages where
-    | both the cache and upstream APIs are unreachable.
-    |
-    | Enable to opt into snapshotting; the driver name is "snapshot".
-    |
-    */
-
-    'snapshot' => [
-        'enabled' => (bool) env('RATES_SNAPSHOT_ENABLED', false),
-        'path' => storage_path('rates'),
     ],
 
     /*

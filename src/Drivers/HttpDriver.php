@@ -43,7 +43,7 @@ abstract class HttpDriver extends Driver
             throw_if($response->failed());
 
             return new Fluent($response->json());
-        });
+        }, report: false);
     }
 
     /**
