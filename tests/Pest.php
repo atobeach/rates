@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /*
 |--------------------------------------------------------------------------
 | Test Case
@@ -11,7 +13,10 @@
 |
 */
 
+use AtoBeach\Rates\Drivers\Driver;
+use AtoBeach\Rates\Rate;
 use AtoBeach\Rates\Tests\TestCase;
+use Mockery as m;
 
 uses(TestCase::class)->in(__DIR__);
 
@@ -26,9 +31,7 @@ uses(TestCase::class)->in(__DIR__);
 |
 */
 
-expect()->extend('toBeOne', function () {
-    return $this->toBe(1);
-});
+expect()->extend('toBeOne', fn () => $this->toBe(1));
 
 /*
 |--------------------------------------------------------------------------
@@ -41,7 +44,26 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Build a fake Driver that returns a fresh Rate on every get() call.
+ *
+ * The Rate's $driver field is set to the mock's class so the manager's
+ * findDriverByClass() match succeeds when applying freshUntil hints.
+ */
+function fakeRateDriver(array $rates = ['EUR' => 1.0, 'USD' => 1.0961]): Driver
 {
-    // ..
+    $driver = m::mock(Driver::class);
+
+    $driver->shouldReceive('freshUntil')->andReturn(null)->byDefault();
+
+    $driver->shouldReceive('get')->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
+        'provider' => 'ecb',
+        'source' => 'European Central Bank',
+        'date' => '2024-01-02',
+        'rates' => $rates,
+    ]))->byDefault();
+
+    return $driver;
 }

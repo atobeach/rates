@@ -1,16 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Tests;
 
+use AtoBeach\Rates\Contracts\Driver;
 use AtoBeach\Rates\Drivers\Config;
-use AtoBeach\Rates\Drivers\Driver;
 use AtoBeach\Rates\Facades\Rates;
 use AtoBeach\Rates\Rate;
 
-it('can use config-backed rates', function () {
-    config(['rates.testing.enabled' => false]);
+it('can use config-backed rates', function (): void {
     config(['rates.base' => 'USD']);
-    config(['rates.driver' => Config::class]);
+    config(['rates.driver' => 'config']);
     config(['rates.fallbacks' => []]);
     config(['rates.config.source' => 'Static Configuration']);
     config(['rates.config.date' => '2024-01-02']);
@@ -39,21 +40,22 @@ it('can use config-backed rates', function () {
     ]);
 });
 
-it('will gracefully fall back if no rates are configured for the base', function () {
-    config(['rates.testing.enabled' => false]);
+it('will gracefully fall back if no rates are configured for the base', function (): void {
     config(['rates.base' => 'USD']);
-    config(['rates.driver' => Config::class]);
-    config(['rates.fallbacks' => [Driver::class]]);
+    config(['rates.driver' => 'config']);
+    config(['rates.fallbacks' => ['fallback-spy']]);
     config(['rates.config.bases' => []]);
 
     $rate = new Rate;
-    $rate->driver = Driver::class;
+    $rate->driver = 'fallback-spy';
 
     $fallback = $this->mock(Driver::class);
     $fallback->shouldReceive('get')->andReturn($rate);
 
+    Rates::extend('fallback-spy', fn () => $fallback);
+
     $rate = Rates::get('USD');
 
     expect($rate)->toBeInstanceOf(Rate::class);
-    expect($rate->driver)->toEqual(Driver::class);
+    expect($rate->driver)->toEqual('fallback-spy');
 });

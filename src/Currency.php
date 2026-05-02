@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates;
 
 enum Currency: string
@@ -346,5 +348,77 @@ enum Currency: string
             self::ZMW => 'Zambian Kwacha',
             self::ZWL => 'Zimbabwean Dollar',
         };
+    }
+
+    /**
+     * The currency symbol used for display (falls back to the ISO code).
+     */
+    public function symbol(): string
+    {
+        return match ($this) {
+            self::AUD, self::BBD, self::BMD, self::BND, self::BSD, self::BZD,
+            self::CAD, self::FJD, self::GYD, self::HKD, self::JMD, self::KYD,
+            self::LRD, self::NAD, self::NZD, self::SBD, self::SGD, self::SRD,
+            self::TTD, self::USD, self::XCD => '$',
+
+            self::EUR => '€',
+            self::GBP, self::FKP, self::GIP, self::SHP => '£',
+            self::JPY, self::CNY => '¥',
+            self::INR => '₹',
+            self::KRW, self::KPW => '₩',
+            self::RUB => '₽',
+            self::THB => '฿',
+            self::VND => '₫',
+            self::ILS => '₪',
+            self::TRY => '₺',
+            self::UAH => '₴',
+            self::KZT => '₸',
+            self::PHP => '₱',
+            self::NGN => '₦',
+            self::CRC => '₡',
+            self::MNT => '₮',
+            self::LAK => '₭',
+            self::KHR => '៛',
+            self::AFN => '؋',
+            self::IRR, self::SAR, self::YER => '﷼',
+            self::PYG => '₲',
+            self::GHS => '₵',
+            self::AZN => '₼',
+            self::BRL => 'R$',
+            self::ZAR => 'R',
+            self::CHF => 'Fr.',
+            self::CZK => 'Kč',
+            self::DKK, self::ISK, self::NOK, self::SEK => 'kr',
+            self::HUF => 'Ft',
+            self::PLN => 'zł',
+            self::TWD => 'NT$',
+            self::MXN => 'Mex$',
+
+            default => $this->value,
+        };
+    }
+
+    /**
+     * Format an amount with the currency's symbol and minor units.
+     *
+     * Uses thousands-separated decimal format (e.g. "$1,234.56"). For
+     * locale-aware formatting use Laravel's Number::currency() helper
+     * instead.
+     */
+    public function format(float|int|string $amount): string
+    {
+        $rounded = number_format(
+            (float) $amount,
+            $this->minorUnits(),
+            '.',
+            ',',
+        );
+
+        $symbol = $this->symbol();
+
+        // ISO-code fallback (e.g. AED): add a separating space.
+        return $symbol === $this->value
+            ? "{$symbol} {$rounded}"
+            : "{$symbol}{$rounded}";
     }
 }

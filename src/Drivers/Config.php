@@ -1,24 +1,25 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Drivers;
 
 use AtoBeach\Rates\Rate;
-use AtoBeach\Rates\Request;
 use Illuminate\Support\Fluent;
 
 class Config extends Driver
 {
+    protected const PROVIDER = 'config';
+
     /**
      * {@inheritDoc}
      */
-    protected function process(Request $request): Fluent|false
+    protected function process(string $base): ?Fluent
     {
-        $base = $request->getBase();
-
         $rates = config("rates.config.bases.{$base}");
 
         if (! is_array($rates) || empty($rates)) {
-            return false;
+            return null;
         }
 
         return new Fluent([
@@ -32,7 +33,6 @@ class Config extends Driver
      */
     protected function hydrate(Rate $rate, Fluent $data): Rate
     {
-        $rate->provider = 'config';
         $rate->source = config('rates.config.source');
         $rate->date = $data->date;
         $rate->rates = (array) ($data->rates ?? []);

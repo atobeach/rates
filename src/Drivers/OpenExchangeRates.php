@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Drivers;
 
 use AtoBeach\Rates\Rate;
@@ -8,6 +10,8 @@ use Illuminate\Support\Fluent;
 
 class OpenExchangeRates extends HttpDriver
 {
+    protected const PROVIDER = 'openexchangerates';
+
     /**
      * {@inheritdoc}
      */
@@ -23,7 +27,6 @@ class OpenExchangeRates extends HttpDriver
      */
     protected function hydrate(Rate $rate, Fluent $data): Rate
     {
-        $rate->provider = 'openexchangerates';
         $rate->source = 'Open Exchange Rates';
         $rate->timestamp = $data->timestamp;
         $rate->rates = (array) ($data->rates ?? []);

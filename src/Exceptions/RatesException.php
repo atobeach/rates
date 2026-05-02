@@ -1,8 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Exceptions;
 
-class RatesException extends \Exception
+use Exception;
+
+abstract class RatesException extends Exception
 {
     //
 }

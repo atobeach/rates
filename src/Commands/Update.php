@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Commands;
 
-use AtoBeach\Rates\Drivers\Updatable;
+use AtoBeach\Rates\Contracts\Updatable;
 use AtoBeach\Rates\Facades\Rates;
 use Illuminate\Console\Command;
 
@@ -41,6 +43,6 @@ class Update extends Command
 
         $this->line('All configured drivers have been updated.');
 
-        return static::SUCCESS;
+        return self::SUCCESS;
     }
 }

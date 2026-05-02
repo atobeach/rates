@@ -1,72 +1,84 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates;
 
-use AtoBeach\Rates\Drivers\Driver;
+use AtoBeach\Rates\Concerns\InteractsWithCache;
+use AtoBeach\Rates\Concerns\ResolvesDrivers;
+use AtoBeach\Rates\Contracts\Driver;
 use AtoBeach\Rates\Exceptions\DriverDoesNotExistException;
-use Illuminate\Contracts\Cache\Repository as CacheRepository;
-use Illuminate\Support\Facades\Cache;
+use AtoBeach\Rates\Exceptions\RatesUnavailableException;
 use Illuminate\Support\Traits\Macroable;
 
 class RatesManager
 {
+    use InteractsWithCache;
     use Macroable;
+    use ResolvesDrivers;
 
     /**
-     * The current driver.
+     * Explicitly-set primary driver instance, overriding config.
      */
-    protected Driver $driver;
+    protected ?Driver $primary = null;
 
     /**
-     * The loaded drivers.
+     * Explicitly-set fallback driver instances, overriding config.
      *
-     * @var Driver[]
+     * @var Driver[]|null
      */
-    protected array $loaded = [];
+    protected ?array $fallbacksOverride = null;
 
     /**
-     * The request resolver callback.
+     * Override the primary driver with an explicit instance.
      *
-     * @var callable
-     */
-    protected $requestResolver;
-
-    /**
-     * Constructor.
-     *
-     * @throws DriverDoesNotExistException
-     */
-    public function __construct()
-    {
-        $this->setDefaultDriver();
-
-        $this->requestResolver = fn () => RatesRequest::createFrom(request());
-    }
-
-    /**
-     * Set the current driver to use.
+     * Useful in tests and runtime composition. Pass null (or call
+     * setDefaultDriver()) to revert to the configured default.
      */
     public function setDriver(Driver $driver): static
     {
-        $this->driver = $driver;
+        $this->primary = $driver;
 
         return $this;
     }
 
     /**
-     * Set the default rates driver to use.
-     *
-     * @throws DriverDoesNotExistException
+     * Override the fallback drivers with explicit instances.
+     */
+    public function setFallbacks(array $fallbacks): static
+    {
+        $this->fallbacksOverride = array_values($fallbacks);
+
+        return $this;
+    }
+
+    /**
+     * Revert primary and fallback overrides so the next access
+     * re-reads from config.
      */
     public function setDefaultDriver(): static
     {
-        $this->loaded[] = $driver = $this->getDriver($this->getDefaultDriver());
+        $this->primary = null;
+        $this->fallbacksOverride = null;
 
-        foreach ($this->getDriverFallbacks() as $fallback) {
-            $driver->fallback($this->loaded[] = $this->getDriver($fallback));
-        }
+        return $this;
+    }
 
-        return $this->setDriver($driver);
+    /**
+     * Get every loaded driver, primary first.
+     *
+     * @return Driver[]
+     */
+    public function drivers(): array
+    {
+        $primary = $this->primary ?? $this->driver(config('rates.driver'));
+
+        $fallbacks = $this->fallbacksOverride ?? array_map(
+            $this->driver(...),
+            (array) config('rates.fallbacks', []),
+        );
+
+        return [$primary, ...$fallbacks];
     }
 
     /**
@@ -76,17 +88,15 @@ class RatesManager
      * cache. Stale cache entries are returned immediately while a
      * background refresh is deferred to after the response is sent.
      */
-    public function get(Currency|string|null $base = null): Rate|bool
+    public function get(Currency|string|null $base = null): ?Rate
     {
-        $base = $base instanceof Currency ? $base->value : $base;
-
-        $request = $this->request()->setBase($base);
+        $base = $this->resolveBase($base);
 
         if (! $this->cacheEnabled()) {
-            return $this->resolve($request);
+            return $this->resolve($base);
         }
 
-        $key = $this->cacheKey($request->getBase());
+        $key = $this->cacheKey($base);
         $store = $this->cacheStore();
 
         $cached = $store->get($key);
@@ -98,34 +108,49 @@ class RatesManager
                 return $cached;
             }
 
-            // Stale — return immediately and defer refresh to after the response.
-            $this->deferRefresh($store, $key, $request);
+            // Stale — return immediately. In live mode we also defer a
+            // background refresh; in cache-only mode the scheduler is
+            // expected to keep the cache warm via "rates:refresh".
+            if (! $this->cacheOnly()) {
+                $this->deferRefresh($store, $key, $base);
+            }
 
             return $cached;
         }
 
-        // Cache miss — resolve synchronously.
-        $rate = $this->resolve($request);
+        // Cache miss. In cache-only mode there's no live fallback —
+        // the caller gets null until the next scheduled refresh.
+        if ($this->cacheOnly()) {
+            return null;
+        }
+
+        $rate = $this->resolve($base);
 
         if ($rate instanceof Rate) {
             $this->cacheRate($store, $key, $rate);
-
-            return $rate;
         }
 
-        return false;
+        return $rate;
     }
 
     /**
-     * Resolve a Rate directly from the driver chain (bypassing cache).
+     * Retrieve the rates for the given base currency, or throw.
+     *
+     * Mirrors Eloquent's findOrFail pattern: fail loudly when no driver
+     * in the chain produces a rate. Use get() if a null return is acceptable.
+     *
+     * @throws RatesUnavailableException
+     * @throws DriverDoesNotExistException
      */
-    protected function resolve(Request $request): Rate|bool
+    public function getOrFail(Currency|string|null $base = null): Rate
     {
-        if ($rate = $this->driver->get($request)) {
+        $rate = $this->get($base);
+
+        if ($rate instanceof Rate) {
             return $rate;
         }
 
-        return false;
+        throw RatesUnavailableException::forBase($this->resolveBase($base));
     }
 
     /**
@@ -147,194 +172,5 @@ class RatesManager
         }
 
         return $conversion;
-    }
-
-    // ---------------------------------------------------------------
-    //  Cache helpers
-    // ---------------------------------------------------------------
-
-    /**
-     * Cache a freshly resolved rate.
-     */
-    protected function cacheRate(CacheRepository $store, string $key, Rate $rate): void
-    {
-        $rate->cachedAt = time();
-
-        $this->applyFreshUntil($rate);
-
-        $store->put($key, $rate, $this->staleTtl());
-    }
-
-    /**
-     * Apply the winning driver's freshUntil hint to the rate.
-     */
-    protected function applyFreshUntil(Rate $rate): void
-    {
-        $driver = $this->findDriverByClass($rate->driver);
-
-        if ($driver && $driver->freshUntil() !== null) {
-            $rate->freshUntil = $driver->freshUntil();
-
-            return;
-        }
-
-        $rate->freshUntil = $this->resolveFreshUntil();
-    }
-
-    /**
-     * Compute the freshUntil timestamp from the configured TTL strategy.
-     *
-     * Fixed boundaries ("daily", "hourly") ensure that all base currencies
-     * expire at the same moment, avoiding cross-currency inconsistencies.
-     */
-    protected function resolveFreshUntil(): int
-    {
-        $ttl = config('rates.cache.ttl', 'daily');
-
-        if ($ttl === 'daily') {
-            return (int) (new \DateTimeImmutable('tomorrow midnight', new \DateTimeZone('UTC')))->getTimestamp();
-        }
-
-        if ($ttl === 'hourly') {
-            $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
-            $startOfHour = $now->setTime((int) $now->format('H'), 0);
-
-            return (int) $startOfHour->modify('+1 hour')->getTimestamp();
-        }
-
-        return time() + (int) $ttl;
-    }
-
-    /**
-     * Defer a cache refresh to after the HTTP response is sent.
-     *
-     * The terminating callback fires after the response is sent to
-     * the client, so the user never waits for the refresh. In
-     * long-running processes (queue workers, daemons) the callback
-     * may not fire until the process shuts down. In those contexts
-     * the stale value is returned and the refresh happens on the
-     * next call after the cache entry fully expires (stale_ttl).
-     */
-    protected function deferRefresh(CacheRepository $store, string $key, Request $request): void
-    {
-        if (! method_exists(app(), 'terminating')) {
-            return;
-        }
-
-        app()->terminating(function () use ($store, $key, $request) {
-            $rate = $this->resolve($request);
-
-            if ($rate instanceof Rate) {
-                $this->cacheRate($store, $key, $rate);
-            }
-        });
-    }
-
-    /**
-     * Find a loaded driver instance by its class name.
-     */
-    protected function findDriverByClass(string $class): ?Driver
-    {
-        foreach ($this->loaded as $driver) {
-            if (get_class($driver) === $class) {
-                return $driver;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Determine if caching is enabled.
-     */
-    protected function cacheEnabled(): bool
-    {
-        return (bool) config('rates.cache.enabled', false);
-    }
-
-    /**
-     * Get the cache store to use.
-     */
-    protected function cacheStore(): CacheRepository
-    {
-        return Cache::store(config('rates.cache.store'));
-    }
-
-    /**
-     * Build the cache key for a base currency.
-     */
-    protected function cacheKey(string $base): string
-    {
-        $prefix = config('rates.cache.prefix', 'rates');
-
-        return "{$prefix}:{$base}";
-    }
-
-    /**
-     * Get the stale TTL in seconds (total time before eviction from cache).
-     */
-    protected function staleTtl(): int
-    {
-        return (int) config('rates.cache.stale_ttl', 21600);
-    }
-
-    // ---------------------------------------------------------------
-    //  Request & driver resolution
-    // ---------------------------------------------------------------
-
-    /**
-     * Get the HTTP request.
-     */
-    protected function request(): Request
-    {
-        return call_user_func($this->requestResolver);
-    }
-
-    /**
-     * Set the request resolver callback.
-     */
-    public function resolveRequestUsing(callable $callback): void
-    {
-        $this->requestResolver = $callback;
-    }
-
-    /**
-     * Get the loaded driver instances.
-     *
-     * @return Driver[]
-     */
-    public function drivers(): array
-    {
-        return $this->loaded;
-    }
-
-    /**
-     * Get the fallback rates drivers to use.
-     */
-    protected function getDriverFallbacks(): array
-    {
-        return config('rates.fallbacks', []);
-    }
-
-    /**
-     * Get the default rates driver.
-     */
-    protected function getDefaultDriver(): string
-    {
-        return config('rates.driver');
-    }
-
-    /**
-     * Attempt to create the rates driver.
-     *
-     * @throws DriverDoesNotExistException
-     */
-    protected function getDriver(string $driver): Driver
-    {
-        if (! class_exists($driver)) {
-            throw DriverDoesNotExistException::forDriver($driver);
-        }
-
-        return app($driver);
     }
 }

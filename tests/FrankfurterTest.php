@@ -1,31 +1,29 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Tests;
 
 use AtoBeach\Rates\Drivers\Frankfurter;
 use AtoBeach\Rates\Facades\Rates;
 use AtoBeach\Rates\Rate;
-use Illuminate\Support\Fluent;
-use Mockery as m;
+use Illuminate\Support\Facades\Http;
 
-it('it can process fluent response', function () {
-    $driver = m::mock(Frankfurter::class)->makePartial();
-
-    $response = new Fluent([
-        'amount' => 1.0,
-        'base' => 'USD',
-        'date' => '2024-01-02',
-        'rates' => [
-            'EUR' => 0.9123,
-            'GBP' => 0.7845,
-        ],
+it('it can process fluent response', function (): void {
+    Http::fake([
+        'api.frankfurter.dev/*' => Http::response([
+            'amount' => 1.0,
+            'base' => 'USD',
+            'date' => '2024-01-02',
+            'rates' => [
+                'EUR' => 0.9123,
+                'GBP' => 0.7845,
+            ],
+        ]),
     ]);
 
-    $driver
-        ->shouldAllowMockingProtectedMethods()
-        ->shouldReceive('process')->once()->andReturn($response);
-
-    Rates::setDriver($driver);
+    Rates::setDriver(new Frankfurter);
+    Rates::setFallbacks([]);
 
     $rate = Rates::get();
 
@@ -33,7 +31,7 @@ it('it can process fluent response', function () {
 
     expect($rate->toArray())->toEqual([
         'base' => 'USD',
-        'driver' => get_class($driver),
+        'driver' => Frankfurter::class,
         'provider' => 'frankfurter',
         'source' => 'European Central Bank',
         'date' => '2024-01-02',

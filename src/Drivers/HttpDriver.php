@@ -1,8 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Drivers;
 
-use AtoBeach\Rates\Request;
 use Closure;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -23,25 +24,26 @@ abstract class HttpDriver extends Driver
     /**
      * Set the callback used to resolve a pending HTTP request.
      */
-    public static function resolveHttpBy(Closure $callback): void
+    final public static function resolveHttpBy(Closure $callback): void
     {
         static::$httpResolver = $callback;
     }
 
     /**
-     * Attempt to fetch and process the rate data from the driver.
+     * Fetch and process the rate data for the given base currency.
+     *
+     * Sealed: HTTP drivers compose the request URL via {@see url()} and
+     * may post-process the parsed body via {@see hydrate()}.
      */
-    public function process(Request $request): Fluent|false
+    final protected function process(string $base): ?Fluent
     {
-        return rescue(function () use ($request) {
-            $response = $this->http()->acceptJson()->get(
-                $this->url($request->getBase())
-            );
+        return rescue(function () use ($base) {
+            $response = $this->http()->acceptJson()->get($this->url($base));
 
             throw_if($response->failed());
 
             return new Fluent($response->json());
-        }, false, false);
+        }, report: false);
     }
 
     /**
@@ -52,10 +54,7 @@ abstract class HttpDriver extends Driver
         $callback = static::$httpResolver ?: fn ($http) => $http;
 
         return value($callback, Http::withOptions(
-            config('rates.http', [
-                'timeout' => 3,
-                'connect_timeout' => 3,
-            ])
+            config('rates.http', ['timeout' => 3, 'connect_timeout' => 3])
         ));
     }
 }

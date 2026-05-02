@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace AtoBeach\Rates\Drivers;
 
 use AtoBeach\Rates\Rate;
@@ -8,6 +10,8 @@ use Illuminate\Support\Fluent;
 
 class CurrencyLayer extends HttpDriver
 {
+    protected const PROVIDER = 'currencylayer';
+
     /**
      * {@inheritdoc}
      */
@@ -27,13 +31,11 @@ class CurrencyLayer extends HttpDriver
         // via a "success" flag. Return the unhydrated rate so fallback
         // drivers run, and log so auth/quota issues surface.
         if ($data->success === false) {
-            $info = $data->error['info'] ?? $data->error['type'] ?? 'unknown error';
-            Log::warning("[currencylayer] API request failed: {$info}");
+            Log::warning('[currencylayer] API request failed: '.$this->extractErrorInfo($data->error));
 
             return $rate;
         }
 
-        $rate->provider = 'currencylayer';
         $rate->source = 'CurrencyLayer';
         $rate->timestamp = $data->timestamp;
 
@@ -42,15 +44,7 @@ class CurrencyLayer extends HttpDriver
         }
 
         // CurrencyLayer returns quotes as "{source}{target}" keys (e.g. "USDEUR").
-        $source = (string) $data->source;
-
-        $rates = [];
-
-        foreach ((array) ($data->quotes ?? []) as $pair => $value) {
-            $rates[substr($pair, strlen($source))] = $value;
-        }
-
-        $rate->rates = $rates;
+        $rate->rates = $this->unpackPairQuotes((array) ($data->quotes ?? []), (string) $data->source);
 
         return $rate;
     }
