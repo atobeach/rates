@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AtoBeach\Rates;
 
 use Illuminate\Contracts\Support\Arrayable;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Support\Traits\Macroable;
@@ -93,9 +92,7 @@ class Rate implements Arrayable, JsonSerializable
      */
     public function isEmpty(): bool
     {
-        $data = Arr::except($this->toArray(), ['base', 'driver']);
-
-        return empty(array_filter($data));
+        return $this->rates === [];
     }
 
     /**

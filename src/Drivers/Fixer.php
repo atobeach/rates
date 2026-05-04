@@ -19,7 +19,10 @@ class Fixer extends HttpDriver
     {
         $key = config('rates.fixer.key');
 
-        return "https://data.fixer.io/api/latest?access_key={$key}&base={$base}";
+        return 'https://data.fixer.io/api/latest?'.http_build_query([
+            'access_key' => (string) $key,
+            'base' => $base,
+        ], '', '&', PHP_QUERY_RFC3986);
     }
 
     /**
@@ -33,6 +36,10 @@ class Fixer extends HttpDriver
         if ($data->success === false) {
             Log::warning('[fixer] API request failed: '.$this->extractErrorInfo($data->error));
 
+            return $rate;
+        }
+
+        if (! $this->matchesRequestedBase($rate, $data->base)) {
             return $rate;
         }
 

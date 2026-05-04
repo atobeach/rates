@@ -19,7 +19,10 @@ class ExchangeRateHost extends HttpDriver
     {
         $key = config('rates.exchangerate_host.key');
 
-        return "https://api.exchangerate.host/live?access_key={$key}&source={$base}";
+        return 'https://api.exchangerate.host/live?'.http_build_query([
+            'access_key' => (string) $key,
+            'source' => $base,
+        ], '', '&', PHP_QUERY_RFC3986);
     }
 
     /**
@@ -33,6 +36,10 @@ class ExchangeRateHost extends HttpDriver
         if ($data->success === false) {
             Log::warning('[exchangerate.host] API request failed: '.$this->extractErrorInfo($data->error));
 
+            return $rate;
+        }
+
+        if (! $this->matchesRequestedBase($rate, $data->source, 'source')) {
             return $rate;
         }
 
