@@ -116,6 +116,26 @@ it('throws when no source currency is set', function (): void {
     $conversion->to(Currency::GBP);
 })->throws(ConversionException::class, 'No source currency specified.');
 
+it('throws a conversion exception for invalid amount strings', function (): void {
+    $rate = Rate::make([
+        'base' => 'USD',
+        'driver' => 'test',
+        'rates' => ['EUR' => 0.92],
+    ]);
+
+    $rate->convert('1e3', to: Currency::EUR);
+})->throws(ConversionException::class, 'Invalid conversion amount [1e3].');
+
+it('normalizes decimal amount strings for bcmath', function (): void {
+    $rate = Rate::make([
+        'base' => 'USD',
+        'driver' => 'test',
+        'rates' => ['EUR' => 0.92],
+    ]);
+
+    expect($rate->convert('.5', to: Currency::EUR))->toBe('0.46');
+});
+
 it('uses bcmath for precise multiplication', function (): void {
     // This test verifies that we don't lose precision due to
     // floating-point multiplication. 0.1 + 0.2 != 0.3 in IEEE 754,

@@ -8,7 +8,10 @@ use AtoBeach\Rates\Commands\Update;
 use AtoBeach\Rates\Drivers\EuropeanCentralBank;
 use AtoBeach\Rates\Facades\Rates;
 use AtoBeach\Rates\Rate;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
+use Mockery as m;
+use RuntimeException;
 
 it('can update reference file', function (): void {
     config([
@@ -23,6 +26,30 @@ it('can update reference file', function (): void {
 
     expect(database_path('ecb/eurofxref-daily.xml'))->toBeFile();
 });
+
+it('preserves the existing reference file when update fails', function (): void {
+    $path = tempnam(sys_get_temp_dir(), 'rates-ecb-test-');
+
+    file_put_contents($path, 'original');
+
+    config([
+        'rates.ecb.local.path' => $path,
+        'rates.ecb.local.url' => 'http://example.com/fail',
+    ]);
+
+    Http::fake([
+        'http://example.com/fail' => Http::response('failed', 500),
+    ]);
+
+    try {
+        (new EuropeanCentralBank)->update(m::mock(Command::class));
+    } catch (RuntimeException $exception) {
+        expect(file_get_contents($path))->toBe('original');
+        @unlink($path);
+
+        throw $exception;
+    }
+})->throws(RuntimeException::class);
 
 it('can read from the reference file for the euro base', function (): void {
     config(['rates.base' => 'EUR']);

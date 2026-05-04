@@ -292,6 +292,27 @@ it('flushes every cached base', function (): void {
     Rates::get('EUR');  // cache miss → resolve (was flushed)
 });
 
+it('flushes custom string bases outside the currency enum', function (): void {
+    config([
+        'rates.cache.enabled' => true,
+        'rates.cache.store' => 'array',
+    ]);
+
+    $driver = fakeRateDriver();
+    $driver->shouldReceive('get')->twice()->with('XBT')->andReturnUsing(fn (string $base): Rate => Rate::make([
+        'base' => $base,
+        'driver' => $driver::class,
+        'rates' => ['USD' => 50000.0],
+    ]));
+
+    Rates::setDriver($driver);
+    Rates::setFallbacks([]);
+
+    Rates::get('xbt');
+    Rates::flush();
+    Rates::get('XBT');
+});
+
 it('flush is a no-op when caching is disabled', function (): void {
     config(['rates.cache.enabled' => false]);
 
