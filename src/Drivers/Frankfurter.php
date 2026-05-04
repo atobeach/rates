@@ -16,7 +16,9 @@ class Frankfurter extends HttpDriver
      */
     public function url(string $base): string
     {
-        return "https://api.frankfurter.dev/v1/latest?from={$base}";
+        return 'https://api.frankfurter.dev/v1/latest?'.http_build_query([
+            'from' => $base,
+        ], '', '&', PHP_QUERY_RFC3986);
     }
 
     /**
@@ -24,6 +26,10 @@ class Frankfurter extends HttpDriver
      */
     protected function hydrate(Rate $rate, Fluent $data): Rate
     {
+        if (! $this->matchesRequestedBase($rate, $data->base)) {
+            return $rate;
+        }
+
         $rate->source = 'European Central Bank';
         $rate->date = $data->date;
         $rate->rates = (array) ($data->rates ?? []);

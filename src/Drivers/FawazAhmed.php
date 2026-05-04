@@ -17,7 +17,7 @@ class FawazAhmed extends HttpDriver
      */
     public function url(string $base): string
     {
-        $code = Str::lower($base);
+        $code = rawurlencode(Str::lower($base));
 
         return "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/{$code}.json";
     }

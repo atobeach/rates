@@ -17,10 +17,10 @@ class ExchangeRateApi extends HttpDriver
     public function url(string $base): string
     {
         if ($key = config('rates.exchange_rate_api.key')) {
-            return "https://v6.exchangerate-api.com/v6/{$key}/latest/{$base}";
+            return 'https://v6.exchangerate-api.com/v6/'.rawurlencode((string) $key).'/latest/'.rawurlencode($base);
         }
 
-        return "https://open.er-api.com/v6/latest/{$base}";
+        return 'https://open.er-api.com/v6/latest/'.rawurlencode($base);
     }
 
     /**
@@ -28,6 +28,10 @@ class ExchangeRateApi extends HttpDriver
      */
     protected function hydrate(Rate $rate, Fluent $data): Rate
     {
+        if (! $this->matchesRequestedBase($rate, $data->base_code ?? $data->base)) {
+            return $rate;
+        }
+
         $rate->source = 'ExchangeRate-API';
         $rate->rates = (array) ($data->conversion_rates ?? $data->rates ?? []);
         $rate->timestamp = $data->time_last_update_unix;

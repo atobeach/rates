@@ -20,6 +20,7 @@ use AtoBeach\Rates\Exceptions\DriverDoesNotExistException;
 use AtoBeach\Rates\Rate;
 use Closure;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 /**
  * Driver-resolution machinery, modelled on Illuminate\Support\Manager.
@@ -113,11 +114,19 @@ trait ResolvesDrivers
             return $base->value;
         }
 
-        if ($base !== null) {
-            return $base;
+        $base ??= config('rates.base', 'USD');
+
+        if (! is_string($base)) {
+            throw new InvalidArgumentException('Base currency must be a string or Currency enum.');
         }
 
-        return config('rates.base', 'USD');
+        $base = (string) Str::of($base)->trim()->upper();
+
+        if (! preg_match('/^[A-Z]{3}$/', $base)) {
+            throw new InvalidArgumentException("Invalid base currency [{$base}]. Expected a three-letter ISO 4217 code.");
+        }
+
+        return $base;
     }
 
     /**

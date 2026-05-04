@@ -29,12 +29,12 @@ it('it can process fluent response', function (): void {
     Rates::setDriver(new Fixer);
     Rates::setFallbacks([]);
 
-    $rate = Rates::get();
+    $rate = Rates::get('EUR');
 
     expect($rate)->toBeInstanceOf(Rate::class);
 
     expect($rate->toArray())->toEqual([
-        'base' => 'USD',
+        'base' => 'EUR',
         'driver' => Fixer::class,
         'provider' => 'fixer',
         'source' => 'Fixer',
@@ -70,4 +70,28 @@ it('it falls back and logs when the api returns a failure response', function ()
     Rates::setFallbacks([$fallback]);
 
     expect(Rates::get())->toBeInstanceOf(Rate::class);
+});
+
+it('falls back when the response base differs from the requested base', function (): void {
+    Http::fake([
+        'data.fixer.io/*' => Http::response([
+            'success' => true,
+            'timestamp' => 1_704_153_601,
+            'base' => 'USD',
+            'date' => '2024-01-02',
+            'rates' => ['EUR' => 0.9123],
+        ]),
+    ]);
+
+    $fallback = m::mock(Driver::class);
+    $fallback->shouldReceive('get')->once()->with('EUR')->andReturn(Rate::make([
+        'base' => 'EUR',
+        'driver' => 'fallback',
+        'rates' => ['USD' => 1.0961],
+    ]));
+
+    Rates::setDriver(new Fixer);
+    Rates::setFallbacks([$fallback]);
+
+    expect(Rates::get('EUR')->driver)->toBe('fallback');
 });

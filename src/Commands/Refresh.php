@@ -8,6 +8,7 @@ use AtoBeach\Rates\Facades\Rates;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 final class Refresh extends Command
 {
@@ -117,17 +118,34 @@ final class Refresh extends Command
         $args = (array) $this->argument('bases');
 
         if ($args !== []) {
-            return array_values(array_map('strtoupper', $args));
+            return $this->normalizeBases($args);
         }
 
         $configured = config('rates.bases');
 
         if (is_array($configured) && $configured !== []) {
-            return array_values(array_filter($configured, 'is_string'));
+            return $this->normalizeBases($configured);
         }
 
         $default = config('rates.base');
 
-        return is_string($default) ? [$default] : [];
+        return is_string($default) ? $this->normalizeBases([$default]) : [];
+    }
+
+    /**
+     * Normalize base strings for cache-key consistency.
+     *
+     * @param  array<int, mixed>  $bases
+     * @return array<int, string>
+     */
+    protected function normalizeBases(array $bases): array
+    {
+        return array_values(array_filter(
+            array_map(
+                fn (mixed $base): ?string => is_string($base) ? (string) Str::of($base)->trim()->upper() : null,
+                $bases,
+            ),
+            fn (?string $base): bool => $base !== null && $base !== '',
+        ));
     }
 }

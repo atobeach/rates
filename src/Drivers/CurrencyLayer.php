@@ -19,7 +19,10 @@ class CurrencyLayer extends HttpDriver
     {
         $key = config('rates.currencylayer.key');
 
-        return "https://api.currencylayer.com/live?access_key={$key}&source={$base}";
+        return 'https://api.currencylayer.com/live?'.http_build_query([
+            'access_key' => (string) $key,
+            'source' => $base,
+        ], '', '&', PHP_QUERY_RFC3986);
     }
 
     /**
@@ -33,6 +36,10 @@ class CurrencyLayer extends HttpDriver
         if ($data->success === false) {
             Log::warning('[currencylayer] API request failed: '.$this->extractErrorInfo($data->error));
 
+            return $rate;
+        }
+
+        if (! $this->matchesRequestedBase($rate, $data->source, 'source')) {
             return $rate;
         }
 

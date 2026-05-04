@@ -8,6 +8,7 @@ use AtoBeach\Rates\Rate;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 final class Status extends Command
 {
@@ -84,11 +85,28 @@ final class Status extends Command
         $args = (array) $this->argument('bases');
 
         if ($args !== []) {
-            return array_values(array_map('strtoupper', $args));
+            return $this->normalizeBases($args);
         }
 
         $configured = config('rates.bases');
 
-        return is_array($configured) ? array_values(array_filter($configured, 'is_string')) : [];
+        return is_array($configured) ? $this->normalizeBases($configured) : [];
+    }
+
+    /**
+     * Normalize base strings for cache-key consistency.
+     *
+     * @param  array<int, mixed>  $bases
+     * @return array<int, string>
+     */
+    protected function normalizeBases(array $bases): array
+    {
+        return array_values(array_filter(
+            array_map(
+                fn (mixed $base): ?string => is_string($base) ? (string) Str::of($base)->trim()->upper() : null,
+                $bases,
+            ),
+            fn (?string $base): bool => $base !== null && $base !== '',
+        ));
     }
 }

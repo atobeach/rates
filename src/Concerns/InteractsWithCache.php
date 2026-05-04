@@ -49,11 +49,27 @@ trait InteractsWithCache
         $store = $this->cacheStore();
 
         if ($base !== null) {
-            $store->forget($this->cacheKey($this->resolveBase($base)));
+            $key = $this->cacheKey($this->resolveBase($base));
+
+            $store->forget($key);
+            $this->forgetCacheKey($store, $key);
 
             return;
         }
 
+        $keys = $store->get($this->cacheIndexKey(), []);
+
+        if (is_array($keys)) {
+            foreach ($keys as $key) {
+                if (is_string($key)) {
+                    $store->forget($key);
+                }
+            }
+        }
+
+        $store->forget($this->cacheIndexKey());
+
+        // Clear legacy entries created before cache keys were indexed.
         foreach (Currency::cases() as $currency) {
             $store->forget($this->cacheKey($currency->value));
         }
@@ -69,6 +85,8 @@ trait InteractsWithCache
         $this->applyFreshUntil($rate);
 
         $store->put($key, $rate, $this->staleTtl());
+
+        $this->rememberCacheKey($store, $key);
     }
 
     /**
@@ -169,6 +187,58 @@ trait InteractsWithCache
         $prefix = config('rates.cache.prefix', 'rates');
 
         return "{$prefix}:{$base}";
+    }
+
+    /**
+     * Track cache keys so flush() can clear custom string bases too.
+     */
+    protected function rememberCacheKey(CacheRepository $store, string $key): void
+    {
+        $indexKey = $this->cacheIndexKey();
+        $keys = $store->get($indexKey, []);
+
+        if (! is_array($keys)) {
+            $keys = [];
+        }
+
+        if (! in_array($key, $keys, true)) {
+            $keys[] = $key;
+        }
+
+        $store->forever($indexKey, array_values($keys));
+    }
+
+    /**
+     * Remove a key from the tracked cache-key index.
+     */
+    protected function forgetCacheKey(CacheRepository $store, string $key): void
+    {
+        $indexKey = $this->cacheIndexKey();
+        $keys = $store->get($indexKey, []);
+
+        if (! is_array($keys)) {
+            return;
+        }
+
+        $keys = array_values(array_filter($keys, fn (mixed $cachedKey): bool => $cachedKey !== $key));
+
+        if ($keys === []) {
+            $store->forget($indexKey);
+
+            return;
+        }
+
+        $store->forever($indexKey, $keys);
+    }
+
+    /**
+     * Build the key used to index all cached rate keys.
+     */
+    protected function cacheIndexKey(): string
+    {
+        $prefix = config('rates.cache.prefix', 'rates');
+
+        return "{$prefix}:__keys";
     }
 
     /**

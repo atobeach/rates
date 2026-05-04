@@ -52,6 +52,18 @@ it('returns empty', function (): void {
     expect($rate->isEmpty())->toBeTrue();
 });
 
+it('returns empty when only metadata is present', function (): void {
+    $rate = Rate::make([
+        'base' => 'USD',
+        'driver' => 'test',
+        'source' => 'metadata only',
+        'date' => '2024-01-02',
+        'timestamp' => 1_704_153_601,
+    ]);
+
+    expect($rate->isEmpty())->toBeTrue();
+});
+
 it('does not return empty', function (): void {
     $rate = new Rate;
 

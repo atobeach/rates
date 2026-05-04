@@ -6,7 +6,9 @@ namespace AtoBeach\Rates\Drivers;
 
 use AtoBeach\Rates\Contracts\Driver as DriverContract;
 use AtoBeach\Rates\Rate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Fluent;
+use Illuminate\Support\Str;
 
 abstract class Driver implements DriverContract
 {
@@ -115,5 +117,31 @@ abstract class Driver implements DriverContract
         }
 
         return $rates;
+    }
+
+    /**
+     * Ensure the upstream response is quoted against the requested base.
+     */
+    protected function matchesRequestedBase(Rate $rate, mixed $actual, string $field = 'base'): bool
+    {
+        if (! is_string($actual)) {
+            return true;
+        }
+
+        $actual = (string) Str::of($actual)->trim()->upper();
+
+        if ($actual === '') {
+            return true;
+        }
+
+        if ($actual === $rate->base) {
+            return true;
+        }
+
+        $provider = static::PROVIDER ?? static::class;
+
+        Log::warning("[{$provider}] Response {$field} ({$actual}) differs from requested base ({$rate->base}); ignoring response.");
+
+        return false;
     }
 }

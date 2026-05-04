@@ -18,7 +18,9 @@ class ApilayerCurrencyData extends HttpDriver
      */
     public function url(string $base): string
     {
-        return "https://api.apilayer.com/currency_data/live?source={$base}";
+        return 'https://api.apilayer.com/currency_data/live?'.http_build_query([
+            'source' => $base,
+        ], '', '&', PHP_QUERY_RFC3986);
     }
 
     /**
@@ -42,6 +44,10 @@ class ApilayerCurrencyData extends HttpDriver
         if ($data->success === false) {
             Log::warning('[apilayer_currency_data] API request failed: '.$this->extractErrorInfo($data->error, fallbackKey: 'message'));
 
+            return $rate;
+        }
+
+        if (! $this->matchesRequestedBase($rate, $data->source, 'source')) {
             return $rate;
         }
 

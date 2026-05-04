@@ -30,7 +30,7 @@ class Conversion
         private Currency|string|null $from = null,
         private ?Rate $rate = null,
     ) {
-        $this->amount = (string) $amount;
+        $this->amount = self::normalizeNumber($amount);
     }
 
     /**
@@ -41,6 +41,8 @@ class Conversion
      */
     public static function bcround(string $value, int $precision): string
     {
+        $value = self::normalizeNumber($value);
+
         if ($precision < 0) {
             $precision = 0;
         }
@@ -130,6 +132,42 @@ class Conversion
         }
 
         return $result;
+    }
+
+    /**
+     * Normalize input to the plain decimal format expected by bcmath.
+     */
+    private static function normalizeNumber(float|int|string $value): string
+    {
+        if (is_float($value)) {
+            if (! is_finite($value)) {
+                throw ConversionException::invalidAmount((string) $value);
+            }
+
+            $value = (string) Str::of(sprintf('%.14F', $value))->rtrim('0')->rtrim('.');
+        }
+
+        $value = (string) Str::of((string) $value)->trim();
+
+        if ($value === '') {
+            throw ConversionException::invalidAmount($value);
+        }
+
+        if (str_starts_with($value, '+')) {
+            $value = mb_substr($value, 1);
+        }
+
+        if (str_starts_with($value, '.')) {
+            $value = '0'.$value;
+        } elseif (str_starts_with($value, '-.')) {
+            $value = '-0'.mb_substr($value, 1);
+        }
+
+        if (! preg_match('/^-?(?:\d+|\d+\.\d+)$/', $value)) {
+            throw ConversionException::invalidAmount($value);
+        }
+
+        return $value === '-0' ? '0' : $value;
     }
 
     /**
