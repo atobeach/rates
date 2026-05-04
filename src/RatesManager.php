@@ -10,6 +10,7 @@ use AtoBeach\Rates\Contracts\Driver;
 use AtoBeach\Rates\Exceptions\DriverDoesNotExistException;
 use AtoBeach\Rates\Exceptions\RatesUnavailableException;
 use Illuminate\Support\Traits\Macroable;
+use InvalidArgumentException;
 
 class RatesManager
 {
@@ -47,6 +48,12 @@ class RatesManager
      */
     public function setFallbacks(array $fallbacks): static
     {
+        foreach ($fallbacks as $fallback) {
+            if (! $fallback instanceof Driver) {
+                throw new InvalidArgumentException('Fallback drivers must implement '.Driver::class.'.');
+            }
+        }
+
         $this->fallbacksOverride = array_values($fallbacks);
 
         return $this;

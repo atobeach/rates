@@ -20,4 +20,9 @@ class ConversionException extends RatesException
     {
         return new static("Failed to fetch exchange rates for base [{$base}].");
     }
+
+    public static function invalidAmount(string $amount): static
+    {
+        return new static("Invalid conversion amount [{$amount}].");
+    }
 }

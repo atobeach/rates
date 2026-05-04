@@ -66,14 +66,28 @@ class EuropeanCentralBank extends Driver implements Updatable
             (string) Str::of($this->getDatabasePath())->basename()
         );
 
-        $response = Http::withOptions(['sink' => $path])->get(
+        $temporaryPath = tempnam($root, 'rates-ecb-');
+
+        throw_if(
+            $temporaryPath === false,
+            new RuntimeException('Failed to create a temporary European Central Bank reference file.')
+        );
+
+        $response = Http::withOptions(['sink' => $temporaryPath])->get(
             $this->getDatabaseUrl()
         );
 
-        throw_if(
-            $response->failed(),
-            new RuntimeException('Failed to download European Central Bank reference file. Response: '.$response->body())
-        );
+        if ($response->failed()) {
+            @unlink($temporaryPath);
+
+            throw new RuntimeException('Failed to download European Central Bank reference file. Response: '.$response->body());
+        }
+
+        if (! @rename($temporaryPath, $path)) {
+            @unlink($temporaryPath);
+
+            throw new RuntimeException('Failed to replace European Central Bank reference file.');
+        }
     }
 
     /**
